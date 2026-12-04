@@ -87,6 +87,7 @@ class LocalLLM:
                     "model": self.model,
                     "messages": messages,
                     "temperature": 0,
+                    "reasoning_effort": "none",
                     "response_format": {"type": "json_schema", "json_schema": {"name": "extraction", "schema": schema}},
                 })
         except httpx.HTTPError as exc:

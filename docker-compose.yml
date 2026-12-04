@@ -13,7 +13,7 @@ x-hardening: &hardening
   read_only: true
   tmpfs: ["/tmp"]
   cap_drop: [ALL]
-  security_opt: ["no-new-privileges:true"]
+  # Snap Docker trên kernel 7.0 từ chối exec khi bật no-new-privileges:true (EPERM)
   logging:
     driver: json-file
     options: {max-size: "10m", max-file: "3"}
