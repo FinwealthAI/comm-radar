@@ -1,0 +1,23 @@
+{
+  "name": "comm-radar-whatsapp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Connector WhatsApp (Baileys, thiết bị liên kết) — chỉ nghe, không gửi, không đã xem, không online",
+  "type": "module",
+  "main": "src/main.js",
+  "bin": {
+    "comm-radar-whatsapp": "src/main.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "baileys": "7.0.1",
+    "pino": "^9.0.0",
+    "radar-link": "file:../jscommon"
+  }
+}

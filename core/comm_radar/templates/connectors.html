@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="{{ refresh }}">{% endblock %}
+{% block title %}Kết nối · comm-radar{% endblock %}
+{% block body %}
+<h1>Kết nối</h1>
+<table>
+  <thead><tr><th>Nền tảng</th><th>Trạng thái</th><th>Nhịp tim</th><th>Chi tiết</th></tr></thead>
+  <tbody>
+  {% for c in info.connectors %}
+  <tr class="s-{{ c.state }}">
+    <td>{{ c.platform|platform }}</td>
+    <td>{{ c.state }}</td>
+    <td>{% if c.heartbeat_age_s is not none %}{{ c.heartbeat_age_s }} giây trước{% else %}—{% endif %}</td>
+    <td>{{ c.detail }}</td>
+  </tr>
+  {% if c.platform in qr_errors %}
+  <tr><td colspan="4" class="error">Connector gửi mã QR không hợp lệ — khởi động lại connector {{ c.platform|platform }}.</td></tr>
+  {% endif %}
+  {% if qr[c.platform] %}
+  <tr><td colspan="4" class="qr">
+    <p>Mở {{ c.platform|platform }} trên điện thoại › Thiết bị liên kết › quét mã (mã đổi liên tục, trang tự làm mới):</p>
+    {{ qr[c.platform] }}
+  </td></tr>
+  {% endif %}
+  {% else %}
+  <tr><td colspan="4" class="muted">Chưa có connector nào báo trạng thái.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2>Xử lý</h2>
+<ul>
+  <li>Hàng chờ: {{ info.queue.pending }} tin chờ{% if info.queue.oldest_pending %} (cũ nhất nhận lúc {{ info.queue.oldest_pending|local }}){% endif %}, {{ info.queue.failed }} tin lỗi</li>
+  <li>LLM {{ info.llm.model }}: {% if info.llm.ok is none %}chưa gọi{% elif info.llm.ok %}chạy{% else %}<b>KHÔNG gọi được</b> từ {{ info.llm.since|local }} — {{ info.llm.last_error }}{% endif %}</li>
+  {% if info.processing %}<li>Đang xử lý: {{ info.processing }}</li>{% endif %}
+  {% if info.shadow_mode %}<li><b>SHADOW MODE</b>: đang trích việc nhưng không gửi thông báo việc qua Radar Bot.</li>{% endif %}
+</ul>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Trích xuất · comm-radar{% endblock %}
+{% block body %}
+<h1>Lượt trích xuất</h1>
+<p>
+  {% if unlabeled %}<a href="/extractions">Xem tất cả</a>{% else %}<a href="/extractions?unlabeled=1">Chỉ lượt chưa gán nhãn</a>{% endif %}
+  · <a href="/extractions/export.jsonl">Tải các lượt đã gán nhãn (JSONL — chứa nội dung tin, giữ kín)</a>
+</p>
+{% for e in rows %}
+<section class="extraction{% if e.error %} err{% endif %}">
+  <p><b>#{{ e.id }}</b> {{ e.created_at|local }} · {{ e.platform|platform }} › {{ e.chat_name or e.chat_id }}
+    · {{ e.model }} · {{ e.duration_ms }} ms · {{ e.prompt_tokens }}+{{ e.completion_tokens }} token
+    {% if e.label %} · <span class="tag">{{ labels[e.label] }}</span>{% endif %}</p>
+  {% if e.error %}<p class="error">{{ e.error }}</p>{% endif %}
+  <ul>
+    {% for it in e['items'] %}<li><span class="tag">{{ it.action }}</span> {{ it.title }} <span class="muted">({{ it.confidence }}, {{ it.urgency }}{% if it.deadline %}, hạn {{ it.deadline }}{% endif %})</span></li>
+    {% else %}{% if not e.error %}<li class="muted">Không có việc nào.</li>{% endif %}{% endfor %}
+  </ul>
+  <details><summary>Prompt</summary><pre>{{ e.prompt_text }}</pre></details>
+  <details><summary>Kết quả thô</summary><pre>{{ e.output_json }}</pre></details>
+  <form method="post" action="/extractions/{{ e.id }}/label" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="unlabeled" value="{{ '1' if unlabeled else '' }}">
+    <select name="label">{% for key, label in labels.items() %}<option value="{{ key }}" {% if e.label == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <input name="note" value="{{ e.label_note }}" placeholder="ghi chú (vd việc bị bỏ sót)" maxlength="500">
+    <button>Gán nhãn</button>
+  </form>
+</section>
+{% else %}
+<p class="muted">Chưa có lượt nào.</p>
+{% endfor %}
+{% endblock %}

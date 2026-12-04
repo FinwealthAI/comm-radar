@@ -1,0 +1,11 @@
+{
+  "name": "radar-link",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phần chung cho connector Node của comm-radar: spool bền, gửi core (chỉ địa chỉ riêng tư), trạng thái, backoff, ngắt mạch",
+  "type": "module",
+  "main": "link.js",
+  "exports": { ".": "./link.js" },
+  "engines": { "node": ">=22.13" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}

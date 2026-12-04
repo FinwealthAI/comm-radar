@@ -1,0 +1,13 @@
+# Lịch chạy trên tinphan-pc — `crontab -e` bằng ĐÚNG user chạy docker (trùng PUID trong .env), rồi dán các dòng dưới.
+# Đổi /home/tinphan/workspace/comm-radar nếu để dự án chỗ khác. Trước đó: mkdir -p ~/.local/state/comm-radar
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Canh core mỗi 5 phút; core chết → nhắn Radar Bot (gọi thẳng Bot API)
+*/5 * * * *  /home/tinphan/workspace/comm-radar/deploy/deadman.sh >>"$HOME/.local/state/comm-radar/cron.log" 2>&1
+
+# Sao lưu mã hoá lúc 2:30 sáng; lỗi → nhắn Radar Bot
+30 2 * * *   /home/tinphan/workspace/comm-radar/deploy/backup.sh >>"$HOME/.local/state/comm-radar/cron.log" 2>&1
+
+# Cắt log hằng tuần (giữ 2000 dòng cuối)
+0 4 * * 0    f="$HOME/.local/state/comm-radar/cron.log"; tail -n 2000 "$f" >"$f.tmp" 2>/dev/null && mv "$f.tmp" "$f"

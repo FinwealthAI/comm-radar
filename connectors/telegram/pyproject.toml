@@ -1,0 +1,18 @@
+[project]
+name = "comm-radar-telegram"
+version = "0.1.0"
+description = "Connector Telegram (Telethon, tài khoản cá nhân) — chỉ nghe, không gửi, không đánh dấu đã đọc"
+requires-python = ">=3.12"
+dependencies = ["radar-connector", "telethon==1.46.*"]
+
+[project.scripts]
+comm-radar-telegram = "tg_connector.main:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["tg_connector*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

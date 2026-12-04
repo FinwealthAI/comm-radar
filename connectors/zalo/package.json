@@ -1,0 +1,16 @@
+{
+  "name": "comm-radar-zalo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "bin": { "comm-radar-zalo": "src/main.js" },
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node src/main.js", "test": "node --test test/*.test.js" },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "pngjs": "7.0.0",
+    "radar-link": "file:../jscommon",
+    "zca-js": "2.4.0"
+  }
+}

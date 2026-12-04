@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Người · comm-radar{% endblock %}
+{% block body %}
+<h1>Người liên hệ</h1>
+<p class="muted">VIP: việc họ giao ở nhóm bật "báo khẩn" sẽ báo ngay. "Cùng một người": gõ cùng một tên cho các tài khoản
+Telegram/WhatsApp/Zalo của một người để chống trùng việc xuyên nền tảng.</p>
+<table>
+  <thead><tr><th>Nền tảng</th><th>Tên hiển thị</th><th>VIP</th><th>Ghi chú vai trò</th><th>Cùng một người</th><th>Lần cuối</th><th></th></tr></thead>
+  <tbody>
+  {% for c in contacts %}
+  <tr>
+    <td>{{ c.platform|platform }} <span class="muted">{{ c.sender_id }}</span></td>
+    <td><input name="display_name" value="{{ c.display_name }}" maxlength="100" form="p{{ c.id }}"></td>
+    <td><input type="checkbox" name="is_vip" value="1" form="p{{ c.id }}" {% if c.is_vip %}checked{% endif %}></td>
+    <td><input name="role_note" value="{{ c.role_note }}" maxlength="300" form="p{{ c.id }}" placeholder="vd khách hàng lớn, sếp"></td>
+    <td><input name="person" value="{{ c.person_name or '' }}" maxlength="100" form="p{{ c.id }}"></td>
+    <td class="muted">{{ c.last_seen_at|local }}</td>
+    <td><form id="p{{ c.id }}" method="post" action="/contacts/{{ c.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Lưu</button></form></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">Chưa có ai.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

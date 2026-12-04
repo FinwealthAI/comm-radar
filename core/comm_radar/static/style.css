@@ -1,0 +1,34 @@
+:root { --fg: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8; --bg: #fff; --accent: #0a66c2; }
+@media (prefers-color-scheme: dark) { :root { --fg: #ececf0; --muted: #a0a0a8; --line: #33333a; --bg: #16161a; --accent: #5aa2f0; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+nav { display: flex; gap: 1rem; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
+nav a { color: var(--accent); text-decoration: none; }
+main { padding: 1rem; max-width: 1400px; }
+h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; margin-top: 1.6rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.msg { padding: .5rem .75rem; border: 1px solid var(--accent); border-radius: 6px; }
+.tag { display: inline-block; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 4px; font-size: .85em; }
+.inline { display: inline; }
+.actions form { margin-right: .25rem; }
+button { cursor: pointer; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--fg); }
+button:hover { border-color: var(--accent); }
+input, select { padding: .2rem .35rem; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--fg); }
+input.num { width: 6rem; }
+.filters { display: flex; gap: .5rem; margin-bottom: .5rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem; align-items: end; }
+.grid label { display: flex; flex-direction: column; gap: .2rem; }
+blockquote { margin: .5rem 0; padding: .4rem .8rem; border-left: 3px solid var(--line); }
+.u-critical td:first-child, .tag.u-critical { color: #d70015; font-weight: 600; }
+.u-high td:first-child, .tag.u-high { color: #c93400; font-weight: 600; }
+.s-qr_required td, .s-error td, .s-stale td, .s-circuit_open td { color: #c93400; }
+.qr svg { width: 260px; height: 260px; background: #fff; padding: 8px; }
+.extraction { border-bottom: 1px solid var(--line); padding: .5rem 0; }
+.extraction.err { border-left: 3px solid #c93400; padding-left: .6rem; }
+.error { color: #c93400; }
+pre { white-space: pre-wrap; max-height: 24rem; overflow: auto; border: 1px solid var(--line); padding: .5rem; font-size: 12px; }
+.msgline { margin: .25rem 0; }

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Việc · comm-radar{% endblock %}
+{% block body %}
+<form method="get" action="/tasks" class="filters">
+  <select name="status">
+    <option value="active" {% if status == 'active' %}selected{% endif %}>Đang mở</option>
+    {% for key, label in statuses.items() %}<option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    <option value="all" {% if status == 'all' %}selected{% endif %}>Tất cả</option>
+  </select>
+  <select name="domain">
+    <option value="">Mọi mảng</option>
+    {% for d in domains %}<option value="{{ d }}" {% if domain == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ q }}" placeholder="Tìm tiêu đề, người, chat">
+  <button>Lọc</button>
+</form>
+<p class="muted">{{ tasks|length }} việc</p>
+<table>
+  <thead><tr><th>Độ khẩn</th><th>Việc</th><th>Người yêu cầu</th><th>Chat</th><th>Hạn</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody>
+  {% for task in tasks %}
+  <tr class="u-{{ task.urgency }}">
+    <td>{{ task.urgency|urgency }}</td>
+    <td><a href="/tasks/{{ task.id }}">{{ task.title }}</a>{% if task.kind == 'self_commitment' %} <span class="tag">tự hứa</span>{% endif %}{% if task.assignee_uncertain %} <span class="tag">chưa chắc</span>{% endif %}</td>
+    <td>{{ task.requester_name }}</td>
+    <td>{{ task.platform|platform }} › {{ task.chat_name }}</td>
+    <td>{{ task.deadline_at|local }}</td>
+    <td>{{ task.status|status }}</td>
+    <td class="actions">{% set next = here %}{% include "_actions.html" %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">Không có việc nào.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

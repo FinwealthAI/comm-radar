@@ -1,0 +1,276 @@
+"""Các vòng chạy nền: quét hàng chờ → LLM, nhắc việc, canh connector, dọn dữ liệu cũ, gửi/nhận Radar Bot.
+
+LLM chạy trên máy riêng nên xử lý TUẦN TỰ từng chat (một GPU) — điều này cũng bảo đảm mỗi chat chỉ có một
+process_chat chạy tại một thời điểm.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from . import repo
+from .bot import RadarBot
+from .config import Settings
+from .db import Database
+from .pipeline.debounce import has_urgent_signal, is_due
+from .pipeline.extractor import Extractor
+from .pipeline.process import ProcessResult, process_chat
+from .util import iso, parse_iso, utcnow
+
+log = logging.getLogger(__name__)
+
+LLM_DOWN_ALERT_AFTER = timedelta(minutes=10)
+LLM_BACKOFF_MAX_S = 600
+CHAT_BACKOFF_MAX_S = 900
+DEADLINE_WARN = timedelta(minutes=60)
+ALERT_STATES = {"qr_required", "circuit_open", "error", "stale", "stopped"}
+CONNECTOR_ALERT_TEXT = {
+    "qr_required": "cần quét lại mã QR (mở web UI › Kết nối)",
+    "circuit_open": "ngắt tạm do lỗi liên tục — đang chờ thử lại",
+    "error": "báo lỗi",
+    "stale": "mất nhịp tim (connector có thể đã dừng)",
+    "stopped": "đã dừng",
+}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo"}
+
+
+@dataclass
+class EngineState:
+    started_at: datetime = field(default_factory=utcnow)
+    last_tick_at: datetime | None = None  # cập nhật đầu mỗi lượt quét VÀ giữa các chat (cho /healthz)
+    llm_ok: bool | None = None
+    llm_since: datetime | None = None
+    llm_last_error: str = ""
+    llm_fail_streak: int = 0
+    llm_backoff_until: datetime | None = None
+    llm_alerted: bool = False
+    processing: str | None = None
+
+
+class Engine:
+    def __init__(self, db: Database, settings: Settings, extractor: Extractor, bot: RadarBot | None = None) -> None:
+        self.db = db
+        self.settings = settings
+        self.extractor = extractor
+        self.bot = bot
+        self.state = EngineState()
+        self._chat_backoff: dict[tuple[str, str], tuple[int, datetime]] = {}
+        self._tasks: list[asyncio.Task] = []
+
+    # ------------------------------------------------------------------ quét hàng chờ
+    def _due_chats(self, now: datetime) -> list[dict[str, Any]]:
+        due: list[tuple[tuple, dict[str, Any]]] = []
+        for group in repo.pending_groups(self.db):
+            chat = repo.get_chat(self.db, group["platform"], group["chat_id"])
+            if chat is None or not chat["enabled"] or not chat["extract_enabled"]:
+                # chat vừa bị tắt: tin còn chờ chuyển 'skipped' (vẫn là ngữ cảnh), không để hàng chờ phình mãi
+                self.db.execute(
+                    "UPDATE messages SET state = 'skipped' WHERE platform = ? AND chat_id = ? AND state = 'pending'",
+                    (group["platform"], group["chat_id"]),
+                )
+                continue
+            backoff = self._chat_backoff.get((chat["platform"], chat["chat_id"]))
+            if backoff and backoff[1] > now:
+                continue
+            urgent = False
+            if chat["urgent_alert"]:
+                texts = [f"{m['text'] or ''} {m.get('caption') or ''}" for m in
+                         repo.pending_messages(self.db, chat["platform"], chat["chat_id"], self.settings.max_batch)]
+                urgent = has_urgent_signal(texts)
+            if is_due(group, chat, now, self.settings, urgent_signal=urgent):
+                due.append(((not urgent, -(chat["priority_weight"] or 0), group["first_received"]), chat))
+        return [chat for _, chat in sorted(due, key=lambda x: x[0])]
+
+    async def sweep_once(self, now: datetime | None = None) -> int:
+        now = now or utcnow()
+        self.state.last_tick_at = now
+        if self.state.llm_backoff_until and self.state.llm_backoff_until > now:
+            return 0
+        done = 0
+        started = time.monotonic()
+
+        def current() -> datetime:  # cùng mốc với `now` (test truyền giờ giả) + thời gian LLM đã chạy
+            return now + timedelta(seconds=time.monotonic() - started)
+
+        for chat in self._due_chats(now):
+            key = (chat["platform"], chat["chat_id"])
+            self.state.processing = f"{chat['platform']}:{chat['chat_id']}"
+            try:
+                result = await process_chat(self.db, self.settings, self.extractor, chat)
+            except Exception as exc:  # process_chat đã tự bắt lỗi; đây là lưới cuối để một chat không chặn cả hàng
+                log.exception("Xử lý %s/%s lỗi", chat["platform"], chat["chat_id"])
+                result = ProcessResult(error=f"{type(exc).__name__}: {exc}")
+            finally:
+                self.state.processing = None
+                self.state.last_tick_at = current()
+            if result.unavailable:
+                self._llm_down(result.error or "", current())
+                break
+            self._llm_up(current())
+            if result.error:
+                fails = self._chat_backoff.get(key, (0, now))[0] + 1
+                delay = min(30 * 2 ** (fails - 1), CHAT_BACKOFF_MAX_S)
+                self._chat_backoff[key] = (fails, current() + timedelta(seconds=delay))
+            else:
+                self._chat_backoff.pop(key, None)
+                done += 1
+        return done
+
+    def _llm_down(self, error: str, now: datetime) -> None:
+        s = self.state
+        if s.llm_ok is not False:
+            s.llm_since = now
+        s.llm_ok = False
+        s.llm_last_error = error[:300]
+        s.llm_fail_streak += 1
+        s.llm_backoff_until = now + timedelta(seconds=min(30 * 2 ** (s.llm_fail_streak - 1), LLM_BACKOFF_MAX_S))
+        if not s.llm_alerted and s.llm_since and now - s.llm_since >= LLM_DOWN_ALERT_AFTER:
+            minutes = int((now - s.llm_since).total_seconds() // 60)
+            repo.enqueue(self.db, "alert", text=f"⚠️ LLM trên máy ({self.settings.llm_model}) không gọi được đã {minutes} "
+                                                  f"phút — tin nhắn vẫn được lưu, sẽ xử lý khi LLM chạy lại.")
+            s.llm_alerted = True
+        log.warning("LLM không gọi được (lần %d), lùi tới %s: %s", s.llm_fail_streak, s.llm_backoff_until, error[:200])
+
+    def _llm_up(self, now: datetime) -> None:
+        s = self.state
+        if s.llm_ok is False and s.llm_alerted:
+            repo.enqueue(self.db, "alert", text="✅ LLM đã chạy lại — đang xử lý tin tồn.")
+        if s.llm_ok is not True:
+            s.llm_since = now
+        s.llm_ok, s.llm_fail_streak, s.llm_backoff_until, s.llm_alerted = True, 0, None, False
+
+    # ------------------------------------------------------------------ bảo trì
+    def maintenance_once(self, now: datetime | None = None) -> None:
+        now = now or utcnow()
+        self._reminders(now)
+        self._watch_connectors(now)
+        self._purge(now)
+
+    def _reminders(self, now: datetime) -> None:
+        for task in repo.due_reminders(self.db, now):
+            with self.db.tx():
+                repo.enqueue(self.db, "reminder", task_id=task["id"], urgent=task["urgency"] in ("high", "critical"))
+                repo.update_task(self.db, task["id"], {"remind_at": None}, event="reminded")
+        for task in repo.deadline_soon(self.db, now, DEADLINE_WARN):
+            with self.db.tx():
+                repo.enqueue(self.db, "deadline", task_id=task["id"], urgent=task["urgency"] in ("high", "critical"))
+                repo.mark_deadline_alerted(self.db, task["id"])
+
+    def effective_connector_state(self, c: dict[str, Any], now: datetime) -> str:
+        beat = parse_iso(c.get("last_heartbeat_at"))
+        if c["state"] in ("connected", "reconnecting", "starting") and (
+            beat is None or (now - beat).total_seconds() > self.settings.heartbeat_stale_s
+        ):
+            return "stale"
+        return c["state"]
+
+    def _watch_connectors(self, now: datetime) -> None:
+        for c in repo.list_connectors(self.db):
+            state = self.effective_connector_state(c, now)
+            name = PLATFORM_LABEL.get(c["platform"], c["platform"])
+            if state in ALERT_STATES and c.get("alerted_state") != state:
+                detail = f" ({c['detail'][:200]})" if c.get("detail") and state in ("error", "circuit_open") else ""
+                with self.db.tx():
+                    repo.enqueue(self.db, "alert", urgent=state == "qr_required",
+                                 text=f"⚠️ {name}: {CONNECTOR_ALERT_TEXT[state]}{detail}")
+                    repo.set_alerted_state(self.db, c["platform"], state)
+            elif state == "connected" and c.get("alerted_state"):
+                with self.db.tx():
+                    repo.enqueue(self.db, "alert", text=f"✅ {name}: đã kết nối lại")
+                    repo.set_alerted_state(self.db, c["platform"], None)
+
+    def _purge(self, now: datetime) -> None:
+        today = now.astimezone(self.settings.tz).date().isoformat()
+        if repo.kv_get(self.db, "last_purge_day") == today:
+            return
+        msgs, extractions = repo.purge_old(self.db, self.settings.raw_ttl_days)
+        cutoff = iso(now - timedelta(days=30))
+        with self.db.tx():
+            outbox = self.db.execute("DELETE FROM outbox WHERE state != 'pending' AND created_at < ?", (cutoff,))
+            repo.kv_set(self.db, "last_purge_day", today)
+        log.info("Dọn dữ liệu cũ: %d tin, %d lượt trích, %d thông báo", msgs, extractions, outbox)
+
+    # ------------------------------------------------------------------ sức khoẻ
+    def health(self, now: datetime | None = None) -> dict[str, Any]:
+        now = now or utcnow()
+        connectors = []
+        for c in repo.list_connectors(self.db):
+            beat = parse_iso(c.get("last_heartbeat_at"))
+            connectors.append({
+                "platform": c["platform"],
+                "state": self.effective_connector_state(c, now),
+                "detail": (c.get("detail") or "")[:200],
+                "heartbeat_age_s": int((now - beat).total_seconds()) if beat else None,
+            })
+        q = repo.queue_stats(self.db)
+        s = self.state
+        return {
+            "connectors": connectors,
+            "queue": {"pending": q.get("pending", 0), "failed": q.get("failed", 0), "oldest_pending": q.get("oldest_pending")},
+            "llm": {"model": self.settings.llm_model, "ok": s.llm_ok,
+                    "since": iso(s.llm_since) if s.llm_since else None,
+                    "backoff_until": iso(s.llm_backoff_until) if s.llm_backoff_until else None,
+                    "last_error": s.llm_last_error if s.llm_ok is False else ""},
+            "shadow_mode": self.settings.shadow_mode,
+            "processing": s.processing,
+        }
+
+    def is_alive(self, now: datetime | None = None) -> bool:
+        """Cho /healthz: vòng quét còn chạy. Một chat có thể mất tới 2 lần timeout LLM (thử lại JSON một lần)."""
+        now = now or utcnow()
+        if self._tasks and any(t.done() for t in self._tasks):
+            return False
+        last = self.state.last_tick_at or self.state.started_at
+        limit = 2 * self.settings.llm_timeout_s + 3 * self.settings.sweep_interval_s + 30
+        return (now - last).total_seconds() <= limit
+
+    # ------------------------------------------------------------------ chạy
+    async def _loop(self, name: str, interval: float, fn: Callable[[], Awaitable[Any] | Any]) -> None:
+        while True:
+            try:
+                result = fn()
+                if asyncio.iscoroutine(result):
+                    await result
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("Vòng %s lỗi", name)
+            await asyncio.sleep(interval)
+
+    async def _bot_poll_loop(self) -> None:
+        assert self.bot is not None
+        delay = 1.0
+        while True:
+            try:
+                await self.bot.poll_once()
+                delay = 1.0
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                log.warning("Radar Bot nhận update lỗi: %s", exc)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 300)
+
+    def start(self) -> list[asyncio.Task]:
+        self._tasks = [
+            asyncio.create_task(self._loop("sweep", self.settings.sweep_interval_s, self.sweep_once), name="sweep"),
+            asyncio.create_task(self._loop("maintenance", 60, self.maintenance_once), name="maintenance"),
+        ]
+        if self.bot is not None:
+            self._tasks += [
+                asyncio.create_task(self._loop("outbox", 5, self.bot.drain), name="outbox"),
+                asyncio.create_task(self._bot_poll_loop(), name="bot-poll"),
+            ]
+        return self._tasks
+
+    async def stop(self) -> None:
+        for task in self._tasks:
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        self._tasks = []

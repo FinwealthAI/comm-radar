@@ -1,0 +1,20 @@
+# comm-radar — danh sách chat/liên hệ được theo dõi. Chép thành config/radar.yaml (KHÔNG commit: có tên khách).
+# Nạp khi core khởi động (không đè chỉnh sửa trên web UI); ép đè: docker compose exec core comm-radar sync-config --overwrite
+# Chat CHƯA có ở đây vẫn được ghi nhận (web UI › Chat) nhưng KHÔNG trích việc cho tới khi bạn bật.
+
+me:
+  aliases: ["Tín", "em Tín", "anh Tín"]          # cách người khác gọi bạn — LLM dùng để biết việc có phải của bạn
+  note: "Môi giới chứng khoán; khách gọi 'em', đồng nghiệp gọi 'Tín'"
+
+chats:
+  # platform: telegram | whatsapp | zalo; chat_id lấy trên web UI › Chat sau khi có tin đầu tiên
+  - {platform: zalo, chat_id: "1234567890123456789", name: "Nhóm KH VIP", domain_tag: thp, urgent_alert: true}
+  - {platform: telegram, chat_id: "-1001234567890", name: "Phòng Môi giới", domain_tag: thp}
+  - {platform: whatsapp, chat_id: "84901234567@s.whatsapp.net", name: "Chị Lan", domain_tag: thp, debounce_seconds: 60}
+  - {platform: zalo, chat_id: "9876543210", name: "Vợ", domain_tag: personal}
+  - {platform: telegram, chat_id: "-1009999999999", name: "Tin nhanh CK", enabled: true, extract: false}   # chỉ lưu, không trích
+
+contacts:
+  - {platform: zalo, sender_id: "1111111111", name: "Anh Hùng", vip: true, role: "khách hàng lớn", person: "Hùng"}
+  - {platform: telegram, sender_id: "222222222", name: "Anh Hùng", vip: true, person: "Hùng"}       # cùng người, khác nền tảng
+  - {platform: telegram, sender_id: "333333333", name: "Sếp Dũng", role: "trưởng phòng"}

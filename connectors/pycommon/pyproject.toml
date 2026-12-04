@@ -1,0 +1,15 @@
+[project]
+name = "radar-connector"
+version = "0.1.0"
+description = "Phần chung cho connector Python của comm-radar: spool, gửi về core, nhịp tim, ngắt mạch"
+requires-python = ">=3.12"
+dependencies = ["httpx>=0.28"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["radar_connector*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Chat · comm-radar{% endblock %}
+{% macro chat_rows(chats) %}
+<table>
+  <thead><tr><th>Chat</th><th>Theo dõi</th><th>Trích việc</th><th>Báo khẩn</th><th>Gom tin (giây)</th><th>Mảng</th><th>Ưu tiên</th><th>Lần cuối</th><th></th></tr></thead>
+  <tbody>
+  {% for c in chats %}
+  <tr>
+    <td>{{ c.platform|platform }} › {{ c.chat_name or c.chat_id }} <span class="muted">({{ 'nhóm' if c.chat_type == 'group' else 'riêng' }})</span></td>
+    <td><input type="checkbox" name="enabled" value="1" form="c{{ c.id }}" {% if c.enabled %}checked{% endif %}></td>
+    <td><input type="checkbox" name="extract_enabled" value="1" form="c{{ c.id }}" {% if c.extract_enabled %}checked{% endif %}></td>
+    <td><input type="checkbox" name="urgent_alert" value="1" form="c{{ c.id }}" {% if c.urgent_alert %}checked{% endif %}></td>
+    <td><input type="number" name="debounce_seconds" min="0" max="3600" class="num" form="c{{ c.id }}" value="{{ c.debounce_seconds if c.debounce_seconds is not none else '' }}" placeholder="mặc định"></td>
+    <td><select name="default_domain_tag" form="c{{ c.id }}">{% for d in domains %}<option value="{{ d }}" {% if c.default_domain_tag == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></td>
+    <td><input type="number" name="priority_weight" step="0.1" min="0" max="10" class="num" form="c{{ c.id }}" value="{{ c.priority_weight }}"></td>
+    <td class="muted">{{ c.last_seen_at|local }}</td>
+    <td><form id="c{{ c.id }}" method="post" action="/chats/{{ c.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Lưu</button></form></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9" class="muted">Không có.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% block body %}
+<h1>Chat đang theo dõi</h1>
+{{ chat_rows(watched) }}
+<h2>Chat mới phát hiện (chưa theo dõi — chỉ lưu tên, không lưu nội dung)</h2>
+{{ chat_rows(discovered) }}
+{% endblock %}

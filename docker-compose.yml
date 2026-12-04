@@ -1,0 +1,77 @@
+# comm-radar trên tinphan-pc. Hướng dẫn: deploy/README.md
+#
+# network_mode: host cho mọi dịch vụ: core tự bind đúng 127.0.0.1 + IP Tailscale (HTTP_HOST trong .env), connector gọi
+# core qua 127.0.0.1, core gọi Ollama ở 127.0.0.1:11434. KHÔNG dùng "ports:" — Docker publish cổng sẽ đi vòng qua
+# tường lửa (UFW) và dễ lộ ra 0.0.0.0.
+# Dữ liệu ở ./data/<dịch vụ> (thư mục 700, file phiên 600) — chỉ sao lưu bằng deploy/backup.sh (mã hoá).
+# Bật connector nào: COMPOSE_PROFILES=telegram,whatsapp,zalo trong .env (core luôn chạy).
+
+x-hardening: &hardening
+  network_mode: host
+  restart: unless-stopped
+  user: "${PUID:-1000}:${PGID:-1000}"     # trùng user trên máy → file trong ./data thuộc về bạn, quyền 600 giữ nguyên
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  core:
+    <<: *hardening
+    build: ./core
+    image: comm-radar/core:local
+    env_file: .env                        # CHỈ core đọc cả .env (DB_KEY, token Bot, mật khẩu web…)
+    environment:
+      DB_PATH: /data/comm_radar.db
+      RADAR_CONFIG: /config/radar.yaml
+    volumes:
+      - ./data/core:/data
+      - ./config:/config:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:${HTTP_PORT:-8710}/healthz', timeout=5).status == 200 else 1)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+  telegram:
+    <<: *hardening
+    build: {context: ./connectors, dockerfile: telegram/Dockerfile}
+    image: comm-radar/telegram:local
+    environment:                          # connector chỉ nhận đúng thứ nó cần
+      CORE_URL: http://127.0.0.1:${HTTP_PORT:-8710}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?thiếu INTERNAL_TOKEN trong .env}
+      DATA_DIR: /data
+      TG_API_ID: ${TG_API_ID:-}
+      TG_API_HASH: ${TG_API_HASH:-}
+      TG_2FA_PASSWORD: ${TG_2FA_PASSWORD:-}
+    volumes: ["./data/telegram:/data"]
+    depends_on: [core]
+    profiles: [telegram]
+
+  whatsapp:
+    <<: *hardening
+    build: {context: ./connectors, dockerfile: whatsapp/Dockerfile}
+    image: comm-radar/whatsapp:local
+    environment:
+      CORE_URL: http://127.0.0.1:${HTTP_PORT:-8710}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?thiếu INTERNAL_TOKEN trong .env}
+      DATA_DIR: /data
+    volumes: ["./data/whatsapp:/data"]
+    depends_on: [core]
+    profiles: [whatsapp]
+
+  zalo:
+    <<: *hardening
+    build: {context: ./connectors, dockerfile: zalo/Dockerfile}
+    image: comm-radar/zalo:local
+    environment:
+      CORE_URL: http://127.0.0.1:${HTTP_PORT:-8710}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?thiếu INTERNAL_TOKEN trong .env}
+      DATA_DIR: /data
+    volumes: ["./data/zalo:/data"]
+    depends_on: [core]
+    profiles: [zalo]

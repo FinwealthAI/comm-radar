@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% block head %}{% endblock %}
+<title>{% block title %}comm-radar{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <b>comm-radar</b>
+  <a href="/tasks">Việc</a>
+  <a href="/chats">Chat</a>
+  <a href="/contacts">Người</a>
+  <a href="/connectors">Kết nối</a>
+  <a href="/extractions">Trích xuất</a>
+</nav>
+<main>
+{% if msg %}<p class="msg">{{ msg }}</p>{% endif %}
+{% block body %}{% endblock %}
+</main>
+</body>
+</html>
