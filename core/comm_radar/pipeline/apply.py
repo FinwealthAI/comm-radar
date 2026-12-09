@@ -196,6 +196,14 @@ def apply_extraction(db: Database, settings: Settings, *, chat: dict[str, Any], 
                 continue
         matched = ctx.open_by_id.get(item.matched_task_id) if item.matched_task_id is not None else None
 
+        # chỉ giữ việc hành động rõ ràng, đã chốt: bỏ đề xuất chưa thống nhất, việc làm xong ngay, lời dặn chung chung.
+        # likely_completed/follow_up về việc đang mở không bị chặn (đó là tín hiệu về việc đã có).
+        if item.commitment != "confirmed":
+            if item.action in ("new_task", "self_commitment", "update_task"):
+                continue
+            if item.action == "follow_up_needed" and matched is None:
+                continue
+
         if item.action in ("update_task", "likely_completed") and matched is None:
             continue  # không tin id ngoài danh sách đã đưa cho LLM
 

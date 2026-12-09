@@ -424,3 +424,36 @@ def test_openai_mode_and_missing_required_key_retry(settings):
     llm2 = fake_llm(s, [{"__body": '{"choices": [null]}'}])
     with pytest.raises(LLMError):
         asyncio.run(llm2.chat_json("s", "u", {"type": "object"}))
+
+
+@pytest.mark.parametrize("commitment, kept", [("confirmed", True), ("proposal", False), ("done_in_chat", False),
+                                               ("vague", False)])
+def test_only_confirmed_actionable_items_become_tasks(watched, settings, commitment, kept):
+    _feed(watched, settings, "Tín ơi", "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé")
+    result = _run(watched, settings, [{"items": [
+        _item(commitment=commitment, quote_ref=2),
+        _item(action="self_commitment", commitment=commitment, title="Giữ sức khoẻ", quote_ref=2),
+    ]}])
+    assert result.error is None
+    assert len(repo.list_tasks(watched)) == (2 if kept else 0)
+
+
+def test_unconfirmed_signals_on_open_task(watched, settings):
+    _feed(watched, settings, "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé")
+    _run(watched, settings, [{"items": [_item()]}])
+    task = repo.list_tasks(watched)[0]
+    _feed(watched, settings, "hay em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé, lùi sang thứ 2?", start=2)
+    _run(watched, settings, [{"items": [_item(action="update_task", commitment="proposal", matched_task_id=task["id"],
+                                              deadline="2026-12-07 17:00", quote_ref=1)]}])
+    assert repo.get_task(watched, task["id"])["deadline_at"] == task["deadline_at"]     # đề xuất đổi hạn: chưa áp
+    _feed(watched, settings, "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé rồi ạ", start=3)
+    _run(watched, settings, [{"items": [_item(action="likely_completed", commitment="done_in_chat",
+                                              matched_task_id=task["id"], quote_ref=1)]}])
+    assert repo.get_task(watched, task["id"])["status"] == "likely_done"               # báo xong vẫn được ghi nhận
+
+
+def test_schema_requires_commitment():
+    from comm_radar.models import extraction_json_schema
+    item = extraction_json_schema()["properties"]["items"]["items"]
+    assert "commitment" in item["required"] and set(item["properties"]["commitment"]["enum"]) == {
+        "confirmed", "proposal", "done_in_chat", "vague"}

@@ -28,6 +28,24 @@ Bạn trích xuất VIỆC CẦN LÀM (cả công việc lẫn đời sống cá
 - follow_up_needed: người khác nhắc lại/hối thúc ("sao chưa thấy…", "xong chưa em", "về chưa anh"), hoặc hỏi TÔI một câu cần TÔI trả lời.
 KHÔNG trích: chào hỏi, chuyện phiếm, đùa, tin tức chung, việc chỉ giao cho NGƯỜI KHÁC mà TÔI không tham gia/tổ chức.
 
+CHỈ GIỮ VIỆC CÓ HÀNH ĐỘNG RÕ RÀNG, ĐÃ CHỐT, CÒN PHẢI LÀM. Với mỗi mục, điền commitment:
+- confirmed: việc đã được giao/nhận/chốt rõ ràng (có người làm, có việc cụ thể) và TẠI THỜI ĐIỂM TIN CUỐI vẫn chưa làm xong.
+  Vd "gửi anh bảng lãi lỗ trước 3h nhé", "ok chốt 9h sáng thứ 7 cà phê nhé", "để em kiểm tra rồi báo lại".
+- proposal: mới là đề xuất, gợi ý, hỏi ý, đang bàn bạc mà hội thoại CHƯA thống nhất (chưa ai đồng ý/chốt, còn "để tính",
+  "để xem", "hay là…", "có nên…không", "chắc vậy", hoặc bị gạt đi). Vd "hay tuần sau mình tổ chức đi Đà Lạt nhỉ?" →
+  "để tính đã". Nếu về sau trong hội thoại có người chốt rõ ("ok chốt", "vậy làm đi", "em làm nhé" + "dạ") thì là confirmed.
+- done_in_chat: việc được nhờ và ĐÃ làm xong ngay trong hội thoại (gửi file/ảnh/số liệu ngay, trả lời xong câu hỏi,
+  "em gửi rồi đó", "đã chuyển rồi", "đặt rồi nha"). Không còn gì để làm tiếp.
+- vague: lời dặn dò, chúc, động viên, nhắc nhở chung chung không có hành động cụ thể đo được (không rõ làm gì, khi nào
+  xong): "ráng giữ sức khoẻ nha", "nhớ ăn uống đầy đủ", "cố lên em", "đi đường cẩn thận", "làm việc chăm chỉ nhé",
+  "có gì báo anh", "nhớ để ý thị trường". Dù TÔI nói với người khác hay người khác nói với TÔI.
+Chỉ mục confirmed mới thành việc mới; mục proposal/done_in_chat/vague sẽ bị bỏ, nên khi phân vân giữa confirmed và
+loại khác thì xét: "ngày mai có ai cần làm một việc cụ thể vì hội thoại này không?" — không thì KHÔNG phải confirmed.
+Với update_task: chỉ confirmed khi thay đổi đã được chốt (đề nghị đổi hạn mà chưa ai đồng ý → proposal).
+Với likely_completed và follow_up_needed: điền confirmed.
+Khi người khác hỏi/nhắc và TÔI đáp nhận làm ("Bao giờ có báo cáo?" → TÔI: "Dạ 4h chiều nay em gửi anh nhé") thì đó là
+MỘT mục self_commitment, exact_quote là câu hứa của TÔI, không tách thành new_task từ câu hỏi của người kia.
+
 Quy tắc:
 1. Xác định việc của TÔI (nhãn "TÔI" luôn là tin gửi từ chính tài khoản của TÔI):
    - Trong CHAT RIÊNG (1-1): chỉ có 2 người là đối phương và TÔI → mọi lời nhờ, yêu cầu, lịch hẹn, câu hỏi cần trả lời từ đối phương MẶC ĐỊNH là dành cho TÔI (assignee_is_me="yes"), KHÔNG cần gọi tên, bất kể cách xưng hô (anh, em, mày, bạn, chồng, con…).

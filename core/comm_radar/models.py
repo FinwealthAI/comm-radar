@@ -71,6 +71,12 @@ class ConnectorStatus(BaseModel):
 Action = Literal["new_task", "self_commitment", "update_task", "likely_completed", "follow_up_needed"]
 Urgency = Literal["low", "medium", "high", "critical"]
 DomainTag = Literal["thp", "finwealth", "private_finance", "health", "personal", "other"]
+# Việc đã thành việc thật chưa: chỉ "confirmed" mới tạo việc mới (xem pipeline/apply.py).
+#   confirmed    đã giao/nhận/chốt rõ ràng, còn phải làm
+#   proposal     mới đề xuất, đang bàn, hỏi ý, chưa ai chốt
+#   done_in_chat đã làm xong ngay trong hội thoại (gửi luôn, trả lời luôn)
+#   vague        lời dặn/chúc/nhắc chung chung, không có hành động cụ thể ("ráng giữ sức khoẻ nha")
+Commitment = Literal["confirmed", "proposal", "done_in_chat", "vague"]
 URGENCY_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 
@@ -78,6 +84,7 @@ class ExtractedItem(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     action: Action
+    commitment: Commitment = "confirmed"  # mặc định khi model cũ không trả trường này
     title: str = Field(default="", max_length=300)
     requester: str = Field(default="", max_length=120)
     assignee_is_me: Literal["yes", "no", "uncertain"] = "uncertain"
@@ -118,6 +125,7 @@ def extraction_json_schema() -> dict:
         "type": "object",
         "properties": {
             "action": {"type": "string", "enum": list(Action.__args__)},
+            "commitment": {"type": "string", "enum": list(Commitment.__args__)},
             "title": {"type": "string"},
             "requester": {"type": "string"},
             "assignee_is_me": {"type": "string", "enum": ["yes", "no", "uncertain"]},
@@ -131,7 +139,7 @@ def extraction_json_schema() -> dict:
             "matched_task_id": {"type": ["integer", "null"]},
         },
         "required": [
-            "action", "title", "requester", "assignee_is_me", "deadline", "urgency", "confidence",
+            "action", "commitment", "title", "requester", "assignee_is_me", "deadline", "urgency", "confidence",
             "exact_quote", "quote_ref", "source_refs", "domain_tag", "matched_task_id",
         ],
         "additionalProperties": False,

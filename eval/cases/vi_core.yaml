@@ -280,3 +280,66 @@ cases:
     messages:
       - {from: Hành chính, at: "13:00", text: "Thông báo: công ty nghỉ Tết Dương lịch từ 01/01 đến hết 03/01."}
     expect: {}
+
+  # ------------------------------------------------------------------ chỉ giữ việc đã chốt, có hành động rõ ràng
+  - id: de-xuat-chua-chot
+    note: Đang bàn, chỉ là đề xuất, chưa ai chốt → không có việc
+    chat: {platform: zalo, id: g-team, name: Team MG, type: group, domain: thp}
+    messages:
+      - {from: Quân, at: "14:00", text: "Hay tuần sau mình tổ chức buổi hội thảo cho khách về cổ phiếu ngân hàng nhỉ?"}
+      - {from: me, at: "14:05", text: "Ý cũng hay, để anh tính thêm, chưa chắc kịp"}
+      - {from: Quân, at: "14:06", text: "Dạ vâng anh cứ cân nhắc"}
+    expect: {}
+
+  - id: de-xuat-hoi-y-khach
+    note: Khách hỏi ý có nên mua, TÔI chỉ trao đổi, chưa chốt lệnh
+    chat: {platform: zalo, id: u-hoa, name: Chị Hoa, type: dm, domain: thp}
+    messages:
+      - {from: Chị Hoa, at: "10:00", text: "Em thấy có nên gom thêm ít MWG không?"}
+      - {from: me, at: "10:03", text: "Dạ chắc chị chờ qua kết quả kinh doanh rồi tính chị ạ"}
+      - {from: Chị Hoa, at: "10:04", text: "Ừ vậy để chị suy nghĩ thêm"}
+    expect: {}
+
+  - id: de-xuat-roi-chot
+    note: Đề xuất rồi chốt rõ ngay sau → có việc
+    chat: {platform: zalo, id: g-ban2, name: Hội anh em, type: group, domain: personal}
+    messages:
+      - {from: Tuấn, at: "18:00", text: "Thứ 7 này đi cà phê bàn chuyện góp vốn không Tín?"}
+      - {from: me, at: "18:02", text: "Ok chốt 9h sáng thứ 7 quán cũ nhé"}
+      - {from: Tuấn, at: "18:03", text: "Chốt"}
+    expect:
+      new: [{keywords: ["cà phê|góp vốn"], deadline: "2026-12-05 09:00"}]
+
+  - id: lam-xong-ngay-trong-chat
+    note: Được nhờ và làm xong ngay trong hội thoại → không có việc
+    chat: {platform: zalo, id: u-thu3, name: Chị Thu, type: dm, domain: thp}
+    messages:
+      - {from: Chị Thu, at: "09:00", text: "Em gửi chị số tài khoản chứng khoán của chị với"}
+      - {from: me, at: "09:01", text: "Dạ số tài khoản của chị là 068C123456 ạ"}
+      - {from: Chị Thu, at: "09:02", text: "Ok cảm ơn em"}
+    expect: {}
+
+  - id: lam-xong-ngay-gui-file
+    note: Được nhờ gửi file, TÔI gửi luôn → không có việc
+    chat: {platform: telegram, id: u-binh3, name: Anh Bình, type: dm, domain: thp}
+    messages:
+      - {from: Anh Bình, at: "15:00", text: "Gửi anh mẫu hợp đồng margin nhé"}
+      - {from: me, at: "15:02", attachment: file, file: "Mau_HD_margin.pdf"}
+      - {from: me, at: "15:02", text: "Em gửi rồi đó anh"}
+    expect: {}
+
+  - id: dan-do-chung-chung
+    note: TÔI nhắc người khác chung chung (sức khoẻ, cẩn thận) → không có việc
+    chat: {platform: zalo, id: u-me, name: Mẹ, type: dm, domain: personal}
+    messages:
+      - {from: Mẹ, at: "21:00", text: "Mai mẹ về quê rồi con"}
+      - {from: me, at: "21:02", text: "Dạ mẹ ráng giữ sức khoẻ nha, đi đường cẩn thận, nhớ ăn uống đầy đủ"}
+    expect: {}
+
+  - id: dan-do-chung-chung-nhan-vien
+    note: TÔI động viên nhân viên chung chung → không có việc
+    chat: {platform: zalo, id: g-team2, name: Team MG, type: group, domain: thp}
+    messages:
+      - {from: me, at: "08:00", text: "Tuần này thị trường biến động, cả team cố lên nhé, nhớ để ý tài khoản khách"}
+      - {from: Quân, at: "08:01", text: "Dạ anh"}
+    expect: {}
