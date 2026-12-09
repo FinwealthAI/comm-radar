@@ -16,7 +16,7 @@ from ..util import parse_iso
 from .context import Block, render
 
 WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
 
 SYSTEM_PROMPT = """\
 Bạn trích xuất VIỆC CẦN LÀM (cả công việc lẫn đời sống cá nhân, gia đình, bạn bè) từ hội thoại chat tiếng Việt cho MỘT người dùng duy nhất, gọi là "TÔI".

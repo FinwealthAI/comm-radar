@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-Platform = Literal["telegram", "whatsapp", "zalo", "gmail"]
+Platform = Literal["telegram", "whatsapp", "zalo", "gmail", "work_mail"]
 AttachmentType = Literal["none", "image", "file", "voice", "video", "sticker", "other"]
 
 

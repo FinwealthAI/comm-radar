@@ -2,6 +2,8 @@
 
 - POST /internal/messages  {"messages": [IncomingMessage…]}  — Bearer INTERNAL_TOKEN
 - POST /internal/status    ConnectorStatus (kiêm nhịp tim)     — Bearer INTERNAL_TOKEN
+- POST /internal/phone-mail {"sender","subject","body","date"} — Bearer PHONE_MAIL_TOKEN (trống = tắt).
+  Phím tắt iPhone đẩy từng thư công ty; chỉ ghi được vào chat work_mail, không đọc được gì.
 - POST /internal/alias-names {"aliases": ["NG-…"]} → {"names": {"NG-…": "tên"}} — Bearer NAMES_TOKEN (trống = tắt).
   Chỉ cho alias-guard (central-brain) đổi bí danh tự sinh về tên trong tin GỬI CHỦ; không liệt kê toàn bảng.
 - GET  /healthz            200 {"ok": true} | 503 — không lộ dữ liệu (cho deadman.sh/uptime check)
@@ -24,7 +26,8 @@ from . import repo
 from .config import Settings
 from .db import Database
 from .ingest import ingest
-from .models import ConnectorStatus, IncomingBatch
+from .models import ConnectorStatus, IncomingBatch, IncomingMessage
+from .phone_mail import PhoneMail, to_incoming
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
 AUTO_ALIAS = re.compile(r"(?:NG|TC)-[A-Z2-7]{5}")
@@ -68,6 +71,23 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         outcomes = Counter(ingest(db, settings, msg) for msg in batch.messages)
         return JSONResponse({"ok": True, "outcomes": dict(outcomes)})
 
+    async def post_phone_mail(request: Request) -> JSONResponse:
+        if not bearer_ok(request.headers.get("authorization"), settings.phone_mail_token):
+            return unauthorized()
+        body = await _read_json_body(request)
+        if isinstance(body, JSONResponse):
+            return body
+        try:
+            mail = PhoneMail.model_validate_json(body)
+        except ValidationError as exc:
+            where = sorted({".".join(str(p) for p in e["loc"][:2]) for e in exc.errors()})[:10]
+            return JSONResponse({"error": "invalid", "where": where}, status_code=422)
+        incoming = to_incoming(mail)
+        if incoming is None:
+            return JSONResponse({"ok": True, "outcome": "skipped"})
+        outcome = ingest(db, settings, IncomingMessage.model_validate(incoming))
+        return JSONResponse({"ok": True, "outcome": outcome})
+
     async def post_status(request: Request) -> JSONResponse:
         if not bearer_ok(request.headers.get("authorization"), settings.internal_token):
             return unauthorized()
@@ -108,6 +128,7 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
     return [
         Route("/internal/messages", post_messages, methods=["POST"]),
         Route("/internal/status", post_status, methods=["POST"]),
+        Route("/internal/phone-mail", post_phone_mail, methods=["POST"]),
         Route("/internal/alias-names", post_alias_names, methods=["POST"]),
         Route("/healthz", healthz, methods=["GET"]),
     ]

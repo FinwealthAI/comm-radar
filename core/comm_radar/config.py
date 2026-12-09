@@ -79,6 +79,7 @@ class Settings:
     internal_token: str          # connector -> core
     mcp_read_token: str          # central-brain -> /mcp (chỉ tool đọc)
     names_token: str             # alias-guard -> /internal/alias-names (NG-xxxxx → tên, chỉ để hiện cho chủ); trống = tắt
+    phone_mail_token: str        # Phím tắt iPhone -> /internal/phone-mail (chỉ gửi thư lên); trống = tắt
     web_user: str
     web_password: str
     web_session_days: int        # cookie đăng nhập web/PWA sống bao nhiêu ngày (gia hạn trượt mỗi lần dùng)
@@ -135,6 +136,7 @@ class Settings:
             internal_token=env("INTERNAL_TOKEN"),
             mcp_read_token=env("MCP_READ_TOKEN"),
             names_token=env("NAMES_TOKEN"),
+            phone_mail_token=env("PHONE_MAIL_TOKEN"),
             web_user=env("WEB_USER", "admin"),
             web_password=env("WEB_PASSWORD"),
             web_session_days=env_int("WEB_SESSION_DAYS", 30),

@@ -41,7 +41,7 @@ CONNECTOR_ALERT_TEXT = {
     "stale": "mất nhịp tim (connector có thể đã dừng)",
     "stopped": "đã dừng",
 }
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
 
 
 def still_backing_off(until: datetime | None, now: datetime, max_s: int) -> bool:

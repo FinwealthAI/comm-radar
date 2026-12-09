@@ -45,7 +45,7 @@ from .util import iso, norm, parse_iso, utcnow
 HERE = Path(__file__).parent
 URGENCIES = ("critical", "high", "medium", "low")
 URGENCY_LABEL = {"critical": "Rất gấp", "high": "Gấp", "medium": "Thường", "low": "Thấp"}
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
 ACTION_LABEL = {"accept": "Nhận", "start": "Đang làm", "dismiss": "Bỏ", "done": "Xong", "reopen": "Mở lại",
                 "snooze": "Hoãn 2h"}
 LABELS = {"correct": "Đúng", "partial": "Đúng một phần", "wrong": "Sai (trích nhầm)", "missed": "Bỏ sót việc"}

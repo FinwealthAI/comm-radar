@@ -41,7 +41,7 @@ KIND_HEADER = {
     "reminder": "🔔 Nhắc việc",
     "deadline": "⌛ Sắp đến hạn",
 }
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
 WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 
 class BotAPIError(RuntimeError):

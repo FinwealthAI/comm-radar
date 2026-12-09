@@ -292,7 +292,7 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22r
 .pick { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
 .avatar { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; color: #fff; font-weight: 700; background: var(--low); }
 .avatar.p-zalo { background: #0068ff; } .avatar.p-telegram { background: #2aabee; }
-.avatar.p-whatsapp { background: #25d366; } .avatar.p-gmail { background: #ea4335; }
+.avatar.p-whatsapp { background: #25d366; } .avatar.p-gmail { background: #ea4335; } .avatar.p-work_mail { background: #0a64ad; }
 .row-actions { display: flex; gap: 6px; flex: none; }
 .row-actions form { display: flex; margin: 0; }
 .tg { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
