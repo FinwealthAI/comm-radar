@@ -5,6 +5,7 @@
 data/
 restore-*/
 config/radar.yaml
+config/aliases.yaml
 *.session
 *.session-journal
 session.json

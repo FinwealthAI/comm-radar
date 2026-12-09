@@ -24,7 +24,7 @@ dev = ["pytest>=8"]
 include = ["comm_radar*"]
 
 [tool.setuptools.package-data]
-comm_radar = ["templates/*.html", "static/*"]
+comm_radar = ["templates/*.html", "static/*", "static/icons/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

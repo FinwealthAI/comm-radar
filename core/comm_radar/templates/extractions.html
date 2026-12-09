@@ -1,32 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Trích xuất · comm-radar{% endblock %}
+{% block title %}Gán nhãn · comm-radar{% endblock %}
+{% block heading %}Lượt trích xuất{% endblock %}
+{% block sub %}<div class="sub">{{ rows|length }} lượt{{ ' chưa gán nhãn' if unlabeled }} · nhãn dùng cho bộ đánh giá</div>{% endblock %}
 {% block body %}
-<h1>Lượt trích xuất</h1>
-<p>
-  {% if unlabeled %}<a href="/extractions">Xem tất cả</a>{% else %}<a href="/extractions?unlabeled=1">Chỉ lượt chưa gán nhãn</a>{% endif %}
-  · <a href="/extractions/export.jsonl">Tải các lượt đã gán nhãn (JSONL — chứa nội dung tin, giữ kín)</a>
-</p>
+<div class="chips">
+  <a class="chip{{ ' on' if unlabeled }}" href="/extractions?unlabeled=1">Chưa gán nhãn{% if counts.unlabeled %} <span class="n">{{ counts.unlabeled }}</span>{% endif %}</a>
+  <a class="chip{{ ' on' if not unlabeled }}" href="/extractions">Tất cả</a>
+</div>
+<div class="cards">
 {% for e in rows %}
-<section class="extraction{% if e.error %} err{% endif %}">
-  <p><b>#{{ e.id }}</b> {{ e.created_at|local }} · {{ e.platform|platform }} › {{ e.chat_name or e.chat_id }}
-    · {{ e.model }} · {{ e.duration_ms }} ms · {{ e.prompt_tokens }}+{{ e.completion_tokens }} token
-    {% if e.label %} · <span class="tag">{{ labels[e.label] }}</span>{% endif %}</p>
-  {% if e.error %}<p class="error">{{ e.error }}</p>{% endif %}
-  <ul>
-    {% for it in e['items'] %}<li><span class="tag">{{ it.action }}</span> {{ it.title }} <span class="muted">({{ it.confidence }}, {{ it.urgency }}{% if it.deadline %}, hạn {{ it.deadline }}{% endif %})</span></li>
-    {% else %}{% if not e.error %}<li class="muted">Không có việc nào.</li>{% endif %}{% endfor %}
-  </ul>
-  <details><summary>Prompt</summary><pre>{{ e.prompt_text }}</pre></details>
-  <details><summary>Kết quả thô</summary><pre>{{ e.output_json }}</pre></details>
-  <form method="post" action="/extractions/{{ e.id }}/label" class="inline">
+<article class="card{{ ' task u-critical' if e.error }}" data-card data-remove-on="{{ '*' if unlabeled else '' }}" data-badge="{{ 'unlabeled' if not e.label }}">
+  <div class="card-body">
+    <div class="task-head">
+      <b>#{{ e.id }}</b>
+      <span class="pill">{{ e.platform|platform }}</span>
+      {% if e.label %}<span class="pill {{ {'correct': 'ok', 'wrong': 'bad'}.get(e.label, 'warn') }}">{{ labels[e.label] }}</span>{% endif %}
+      <span class="small muted">{{ e.created_at|local }}</span>
+    </div>
+    <div class="task-title">{{ e.chat_name or e.chat_id }}</div>
+    <div class="meta"><span>{{ e.model }}</span><span>{{ e.duration_ms }} ms</span><span>{{ e.prompt_tokens }}+{{ e.completion_tokens }} token</span></div>
+    {% if e.error %}<p class="banner bad">{{ e.error }}</p>{% endif %}
+    <ul class="timeline">
+      {% for it in e['items'] %}<li><span class="pill accent">{{ it.action }}</span> <span class="k">{{ it.title }}</span>
+        <div class="small muted">tin cậy {{ it.confidence }} · {{ it.urgency }}{% if it.deadline %} · hạn {{ it.deadline }}{% endif %}</div></li>
+      {% else %}{% if not e.error %}<li class="muted">Không có việc nào.</li>{% endif %}{% endfor %}
+    </ul>
+  </div>
+  <details class="more"><summary>Prompt (tin gốc)</summary><div class="card-body"><pre>{{ e.prompt_text }}</pre></div></details>
+  <details class="more"><summary>Kết quả thô</summary><div class="card-body"><pre>{{ e.output_json }}</pre></div></details>
+  <form method="post" action="/extractions/{{ e.id }}/label" data-ajax class="card-body fields">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="unlabeled" value="{{ '1' if unlabeled else '' }}">
-    <select name="label">{% for key, label in labels.items() %}<option value="{{ key }}" {% if e.label == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    <input name="note" value="{{ e.label_note }}" placeholder="ghi chú (vd việc bị bỏ sót)" maxlength="500">
-    <button>Gán nhãn</button>
+    <div class="seg" role="radiogroup" aria-label="Nhãn">
+      {% for key, label in labels.items() %}
+      <label class="l-{{ key }}"><input type="radio" name="label" value="{{ key }}" {% if e.label == key or (not e.label and loop.first) %}checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <input name="note" value="{{ e.label_note }}" placeholder="Ghi chú (vd việc bị bỏ sót)" maxlength="500">
+    <button class="btn primary block">Gán nhãn</button>
   </form>
-</section>
-{% else %}
-<p class="muted">Chưa có lượt nào.</p>
+</article>
 {% endfor %}
+<div class="empty{{ ' hidden' if rows }}" data-empty><span class="big">✓</span>{{ 'Đã gán nhãn hết.' if unlabeled else 'Chưa có lượt nào.' }}</div>
+</div>
 {% endblock %}

@@ -18,14 +18,18 @@ from . import repo
 from .bot import RadarBot
 from .config import Settings
 from .db import Database
+from .llm import LLMUnavailable
 from .pipeline.debounce import has_urgent_signal, is_due
 from .pipeline.extractor import Extractor
 from .pipeline.process import ProcessResult, process_chat
+from .pseudonym import Pseudonymizer
 from .util import iso, parse_iso, utcnow
 
 log = logging.getLogger(__name__)
 
 LLM_DOWN_ALERT_AFTER = timedelta(minutes=10)
+PII_SCAN_BUDGET_S = 90      # mỗi lượt quét: dò dữ liệu cá nhân tối đa chừng này giây khi không có chat nào đến hạn
+PII_PREFETCH_EVERY = timedelta(minutes=5)
 LLM_BACKOFF_MAX_S = 600
 CHAT_BACKOFF_MAX_S = 900
 DEADLINE_WARN = timedelta(minutes=60)
@@ -37,7 +41,7 @@ CONNECTOR_ALERT_TEXT = {
     "stale": "mất nhịp tim (connector có thể đã dừng)",
     "stopped": "đã dừng",
 }
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail"}
 
 
 @dataclass
@@ -54,11 +58,14 @@ class EngineState:
 
 
 class Engine:
-    def __init__(self, db: Database, settings: Settings, extractor: Extractor, bot: RadarBot | None = None) -> None:
+    def __init__(self, db: Database, settings: Settings, extractor: Extractor, bot: RadarBot | None = None, *,
+                 pseudonymizer: Pseudonymizer | None = None) -> None:
         self.db = db
         self.settings = settings
         self.extractor = extractor
         self.bot = bot
+        self.pz = pseudonymizer
+        self._last_prefetch: datetime | None = None
         self.state = EngineState()
         self._chat_backoff: dict[tuple[str, str], tuple[int, datetime]] = {}
         self._tasks: list[asyncio.Task] = []
@@ -120,7 +127,44 @@ class Engine:
             else:
                 self._chat_backoff.pop(key, None)
                 done += 1
+        else:
+            # trích việc luôn đi trước; GPU rảnh mới dò dữ liệu cá nhân cho MCP
+            if not done:
+                await self._pii_scan(current)
         return done
+
+    async def _pii_scan(self, current: Callable[[], datetime]) -> None:
+        if self.pz is None:
+            return
+        deadline = time.monotonic() + PII_SCAN_BUDGET_S
+        while time.monotonic() < deadline:
+            try:
+                n = await self.pz.scan_once(self.extractor.llm)
+            except LLMUnavailable as exc:
+                self._llm_down(str(exc), current())
+                return
+            finally:
+                self.state.last_tick_at = current()
+            if not n and not self.pz.pending_count():
+                return
+            if n:
+                self._llm_up(current())
+
+    def _pii_prefetch(self, now: datetime) -> None:
+        """Xếp hàng dò trước: việc đang mở + tin N ngày gần nhất của chat được ra MCP."""
+        if self.pz is None or (self._last_prefetch and now - self._last_prefetch < PII_PREFETCH_EVERY):
+            return
+        self._last_prefetch = now
+        texts: list[str | None] = []
+        for t in repo.list_tasks(self.db, statuses=repo.ACTIVE_STATUSES, limit=200, mcp_only=True):
+            texts += [t["title"], t["requester_name"], t["chat_name"], (t["exact_quote"] or "")[:1500] or None]
+        since = now - timedelta(days=self.settings.pii_prefetch_days)
+        for m in repo.search_messages(self.db, "", chat_name=None, since=since, limit=2000, mcp_only=True):
+            texts += [m["chat_name"], None if m["is_from_me"] else m["sender_name"],
+                      " ".join((m["text"] or m["caption"] or "").split())[:1500] or None]
+        queued = self.pz.prefetch(texts)
+        if queued:
+            log.info("Ẩn danh: xếp hàng dò trước %d đoạn", queued)
 
     def _llm_down(self, error: str, now: datetime) -> None:
         s = self.state
@@ -151,6 +195,7 @@ class Engine:
         self._reminders(now)
         self._watch_connectors(now)
         self._purge(now)
+        self._pii_prefetch(now)
 
     def _reminders(self, now: datetime) -> None:
         for task in repo.due_reminders(self.db, now):
@@ -190,6 +235,8 @@ class Engine:
         if repo.kv_get(self.db, "last_purge_day") == today:
             return
         msgs, extractions = repo.purge_old(self.db, self.settings.raw_ttl_days)
+        if self.pz is not None:
+            self.pz.purge(self.settings.raw_ttl_days)
         cutoff = iso(now - timedelta(days=30))
         with self.db.tx():
             outbox = self.db.execute("DELETE FROM outbox WHERE state != 'pending' AND created_at < ?", (cutoff,))
@@ -219,6 +266,7 @@ class Engine:
                     "last_error": s.llm_last_error if s.llm_ok is False else ""},
             "shadow_mode": self.settings.shadow_mode,
             "processing": s.processing,
+            "pii_pending": self.pz.pending_count() if self.pz is not None else None,
         }
 
     def is_alive(self, now: datetime | None = None) -> bool:

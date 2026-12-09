@@ -77,7 +77,7 @@ cat <<EOF
 Để đưa vào chạy (trong $ROOT):
   docker compose down
   mv data data.cu-\$(date +%F)                 # giữ bản cũ tới khi chạy ổn
-  mkdir -p data/core data/telegram data/whatsapp data/zalo && chmod 700 data data/core data/telegram data/whatsapp data/zalo
+  mkdir -p data/core data/telegram data/whatsapp data/zalo data/gmail data/gmail2 && chmod 700 data data/core data/telegram data/whatsapp data/zalo data/gmail data/gmail2
   cp -a "$dest/data/." data/ && cp "$dest/comm_radar.db" data/core/
   cp "$dest/env/.env" .env && chmod 600 .env  # máy mới: sửa HTTP_HOST/ALLOWED_HOSTS theo IP Tailscale mới
   [ -f "$dest/config/radar.yaml" ] && cp "$dest/config/radar.yaml" config/

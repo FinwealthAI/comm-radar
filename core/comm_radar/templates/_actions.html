@@ -1,9 +1,10 @@
-{# nút hành động cho một task; cần biến task, next #}
-{% for name, spec in actions.items() if task.status in spec[0] %}
-<form method="post" action="/tasks/{{ task.id }}/action" class="inline">
+{# nút hành động cho một task; cần biến task, next. Bỏ/Nhận gắn data-swipe để vuốt trái/phải. #}
+{% set only = card_actions.get(task.status, ()) if small|default(false) else () %}
+{% for name in (only or actions.keys()) if task.status in actions[name][0] %}
+<form method="post" action="/tasks/{{ task.id }}/action" data-ajax{% if name == 'accept' %} data-swipe="right"{% elif name == 'dismiss' %} data-swipe="left"{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="action" value="{{ name }}">
   <input type="hidden" name="next" value="{{ next }}">
-  <button class="btn-{{ name }}">{{ action_label[name] }}</button>
+  <button class="btn btn-{{ name }}{{ ' sm' if small|default(false) }}">{{ action_label[name] }}</button>
 </form>
 {% endfor %}

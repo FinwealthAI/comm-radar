@@ -40,13 +40,75 @@ def test_auth_host_and_headers(web):
     client, _ = web
     r = client.get("/tasks")
     assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Basic")
-    assert client.get("/static/style.css").status_code == 401
+    assert client.get("/static/app.js").status_code == 200                 # vỏ app tĩnh, không chứa dữ liệu
+    assert client.get("/static/style.css").status_code == 200
+    # trình duyệt: không gửi lời mời Basic (tránh hộp thoại đăng nhập cũ chồng lên form)
+    r = client.post("/tasks/1/action", headers={"sec-fetch-mode": "cors"})
+    assert r.status_code == 401 and "www-authenticate" not in r.headers
+    r = client.get("/tasks", headers={"sec-fetch-mode": "navigate", "accept": "*/*"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/login")
     assert client.get("/tasks", auth=AUTH, headers={"host": "evil.example"}).status_code == 421
     r = client.get("/tasks", auth=AUTH)
     assert r.status_code == 200 and "default-src 'none'" in r.headers["content-security-policy"]
     assert r.headers["x-frame-options"] == "DENY" and r.headers["cache-control"] == "no-store"
     assert client.get("/healthz").status_code == 200                       # API nội bộ không cần Basic
     assert client.get("/static/style.css", auth=AUTH).status_code == 200
+
+
+def test_login_form_session_and_logout(web):
+    client, _ = web
+    html = {"accept": "text/html"}
+    # PWA/trình duyệt chưa đăng nhập → chuyển tới form (không phải hộp thoại Basic)
+    r = client.get("/review?x=1", headers=html, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Freview%3Fx%3D1"
+    page = client.get(r.headers["location"], headers=html)
+    assert page.status_code == 200 and 'name="password"' in page.text and 'value="/review?x=1"' in page.text
+    # thiếu Origin → chặn; sai mật khẩu → hiện lại form
+    form = {"username": AUTH[0], "password": AUTH[1], "next": "/review?x=1"}
+    assert client.post("/login", data=form, follow_redirects=False).status_code == 403
+    bad = client.post("/login", data={**form, "password": "sai"}, headers=ORIGIN, follow_redirects=False)
+    assert bad.status_code == 401 and "Sai tên đăng nhập" in bad.text and "set-cookie" not in bad.headers
+    # đúng → cookie phiên lâu dài, HttpOnly, quay về trang cũ
+    r = client.post("/login", data=form, headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/review?x=1"
+    cookie = r.headers["set-cookie"]
+    assert "radar_session=" in cookie and "HttpOnly" in cookie and "SameSite=Lax" in cookie
+    assert f"Max-Age={30 * 86400}" in cookie
+    assert client.get("/review", headers=html).status_code == 200
+    assert client.get("/login", headers=html, follow_redirects=False).headers["location"] == "/review"
+    # cookie giả / sửa chữ ký → không qua
+    expires = client.cookies["radar_session"].split(".")[0]
+    client.cookies.set("radar_session", f"{expires}.{'0' * 64}")
+    assert client.get("/review", headers=html, follow_redirects=False).status_code == 303
+    client.cookies.clear()
+    client.post("/login", data=form, headers=ORIGIN)
+    # đăng xuất (cần CSRF) → xoá cookie → lại thấy form
+    assert client.post("/logout", headers=ORIGIN, follow_redirects=False).status_code == 403
+    token = re.search(r'name="csrf" value="([0-9a-f]+)"', client.get("/more").text)[1]
+    r = client.post("/logout", data={"csrf": token}, headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/login") and "Max-Age=0" in r.headers["set-cookie"]
+    assert "radar_session" not in client.cookies
+    assert client.get("/review", headers=html, follow_redirects=False).status_code == 303
+    assert "Đã đăng xuất" in client.get(r.headers["location"]).text
+
+
+def test_login_next_cannot_leave_site(web):
+    client, _ = web
+    for nxt in ("https://evil.example", "//evil.example", "/\\evil.example"):
+        r = client.post("/login", data={"username": AUTH[0], "password": AUTH[1], "next": nxt}, headers=ORIGIN,
+                        follow_redirects=False)
+        assert r.headers["location"] == "/review"
+
+
+def test_session_renewed_when_old(web, monkeypatch):
+    import time as time_mod
+
+    client, _ = web
+    client.post("/login", data={"username": AUTH[0], "password": AUTH[1]}, headers=ORIGIN)
+    assert "set-cookie" not in client.get("/review").headers                 # mới cấp → chưa gia hạn
+    real = time_mod.time()
+    monkeypatch.setattr("comm_radar.web.time.time", lambda: real + 2 * 86400)
+    assert "radar_session=" in client.get("/review").headers["set-cookie"]   # dùng sau 2 ngày → cấp lại đủ hạn
 
 
 def test_bruteforce_limited(web):
@@ -108,6 +170,10 @@ def test_chats_and_contacts(web):
                       "default_domain_tag": "thp", "priority_weight": "2"})
     chat = repo.get_chat(db, "zalo", "g1")
     assert (chat["enabled"], chat["debounce_seconds"], chat["default_domain_tag"], chat["source"]) == (1, 0, "thp", "web")
+    assert chat["mcp_visible"] == 0 and "Ra MCP" in client.get("/chats", auth=AUTH).text   # ô bỏ chọn → không ra MCP
+    client.post(f"/chats/{chat['id']}", auth=AUTH, headers=ORIGIN,
+                data={"csrf": token, "enabled": "1", "extract_enabled": "1", "mcp_visible": "1"})
+    assert repo.get_chat(db, "zalo", "g1")["mcp_visible"] == 1
     r = client.post(f"/chats/{chat['id']}", auth=AUTH, headers=ORIGIN, follow_redirects=False,
                     data={"csrf": token, "debounce_seconds": "-5"})
     assert "msg=" in r.headers["location"] and repo.get_chat(db, "zalo", "g1")["enabled"] == 1
@@ -174,3 +240,69 @@ def test_review_fixes(web):
     repo.upsert_connector(db, "zalo", "qr_required", "", "x" * 4000, 0)
     page = client.get("/connectors", auth=AUTH)
     assert page.status_code == 200 and "mã QR không hợp lệ" in page.text
+
+
+def test_pwa_and_review(web):
+    client, db = web
+    # tài nguyên PWA không cần đăng nhập, không lộ dữ liệu; trang có dữ liệu vẫn cần
+    m = client.get("/manifest.webmanifest")
+    assert m.status_code == 200 and m.json()["start_url"] == "/review" and m.json()["display"] == "standalone"
+    assert client.get("/sw.js").status_code == 200 and client.get("/static/icons/icon-192.png").status_code == 200
+    assert client.get("/static/offline.html").status_code == 200
+    assert client.get("/review").status_code == 401 and client.get("/static/app.js").status_code == 200
+    assert client.post("/manifest.webmanifest").status_code == 401
+    assert client.get("/manifest.webmanifest", headers={"host": "evil.example"}).status_code == 421
+    csp = client.get("/review", auth=AUTH).headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "unsafe-inline" not in csp
+
+    tid = repo.create_task(db, {"title": "Duyệt hợp đồng", "platform": "zalo", "chat_id": "g1", "chat_name": "Nhóm A",
+                                "exact_quote": "em xem giúp hợp đồng nhé", "status": "candidate"})
+    page = client.get("/review", auth=AUTH).text
+    assert "Duyệt hợp đồng" in page and "em xem giúp hợp đồng" in page and 'data-badge="review">1<' in page
+    assert client.get("/", auth=AUTH, follow_redirects=False).headers["location"] == "/review"
+    assert client.get("/more", auth=AUTH).status_code == 200
+
+    token = _csrf(client, "/review")
+    fetch = {**ORIGIN, "x-requested-with": "fetch"}
+    r = client.post(f"/tasks/{tid}/action", auth=AUTH, headers=fetch,
+                    data={"csrf": token, "action": "accept", "next": "/review"})
+    assert r.json() == {"ok": True, "msg": "Đã nhận việc", "status": "open"}
+    r = client.post(f"/tasks/{tid}/action", auth=AUTH, headers=fetch, data={"csrf": token, "action": "accept"})
+    assert r.status_code == 400 and r.json()["ok"] is False
+    r = client.post(f"/tasks/{tid}/action", auth=AUTH, headers=ORIGIN, follow_redirects=False,
+                    data={"csrf": token, "action": "done", "next": "//evil.example/tasks"})
+    assert r.headers["location"].startswith(f"/tasks/{tid}")
+
+
+def test_chat_triage(web):
+    client, db = web
+    for i, (p, name, kind) in enumerate([("zalo", "Cư dân HV3", "group"), ("zalo", "Trường Photo", "private"),
+                                         ("whatsapp", "Gia đình", "group")]):
+        repo.discover_chat(db, p, f"n{i}", name, kind)
+    ids = {c["chat_name"]: c["id"] for c in repo.list_chats(db)}
+    page = client.get("/chats", auth=AUTH).text                       # có chat mới → mặc định mở tab Mới
+    assert "Cư dân HV3" in page and "Gia đình" in page and "Nhóm VIP" not in page
+    page = client.get("/chats?view=new&platform=zalo&type=group", auth=AUTH).text
+    assert "Cư dân HV3" in page and "Trường Photo" not in page and "Gia đình" not in page
+    assert "Trường Photo" in client.get("/chats?view=new&q=photo", auth=AUTH).text
+
+    token = _csrf(client, "/chats")
+    fetch = {**ORIGIN, "x-requested-with": "fetch"}
+    r = client.post(f"/chats/{ids['Gia đình']}/set", auth=AUTH, headers=fetch, data={"csrf": token, "action": "ignore"})
+    assert r.json()["ok"] and repo.get_chat(db, "whatsapp", "n2")["ignored"] == 1
+    assert "Gia đình" in client.get("/chats?view=ignored", auth=AUTH).text
+    r = client.post("/chats/bulk", auth=AUTH, headers=ORIGIN, follow_redirects=False,
+                    data={"csrf": token, "action": "follow", "ids": [str(ids["Cư dân HV3"]), str(ids["Gia đình"])],
+                          "next": "/chats?view=new"})
+    assert r.status_code == 303 and r.headers["location"].startswith("/chats?view=new&msg=")
+    assert repo.get_chat(db, "zalo", "n0")["enabled"] == 1
+    assert (repo.get_chat(db, "whatsapp", "n2")["enabled"], repo.get_chat(db, "whatsapp", "n2")["ignored"]) == (1, 0)
+    r = client.post(f"/chats/{ids['Cư dân HV3']}/set", auth=AUTH, headers=fetch,
+                    data={"csrf": token, "action": "urgent_alert", "value": "1"})
+    assert r.json()["value"] == 1 and repo.get_chat(db, "zalo", "n0")["urgent_alert"] == 1
+    assert client.post(f"/chats/{ids['Cư dân HV3']}/set", auth=AUTH, headers=fetch,
+                       data={"csrf": token, "action": "enabled; DROP"}).status_code == 400
+    assert client.post("/chats/bulk", auth=AUTH, headers=ORIGIN, data={"csrf": token, "action": "follow"},
+                       follow_redirects=False).status_code == 303
+    assert client.get(f"/chats/{ids['Trường Photo']}", auth=AUTH).status_code == 200
+    assert client.get("/chats/99999", auth=AUTH).status_code == 404

@@ -1,0 +1,18 @@
+[project]
+name = "comm-radar-gmail"
+version = "0.1.0"
+description = "Connector Gmail (IMAP chỉ đọc, App Password) — chỉ kéo Primary Inbox, không gửi, không đánh dấu đã đọc"
+requires-python = ">=3.12"
+dependencies = ["radar-connector"]
+
+[project.scripts]
+comm-radar-gmail = "gmail_connector.main:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["gmail_connector*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

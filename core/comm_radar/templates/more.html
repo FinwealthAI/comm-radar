@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Thêm · comm-radar{% endblock %}
+{% block heading %}Thêm{% endblock %}
+{% block body %}
+<div class="list">
+  <a class="row" href="/connectors"><svg class="ico"><use href="#i-plug"/></svg>
+    <div class="grow">Kết nối<div class="small muted">Telegram, WhatsApp, Zalo, Gmail · quét QR · LLM</div></div>
+    {% if counts.connector_issues %}<span class="pill bad">{{ counts.connector_issues }} lỗi</span>{% endif %}
+    <svg class="ico sm chev"><use href="#i-chev"/></svg></a>
+  <a class="row" href="/contacts"><svg class="ico"><use href="#i-users"/></svg>
+    <div class="grow">Người liên hệ<div class="small muted">VIP, vai trò, gộp tài khoản cùng một người</div></div>
+    <svg class="ico sm chev"><use href="#i-chev"/></svg></a>
+  <a class="row" href="/extractions"><svg class="ico"><use href="#i-tag"/></svg>
+    <div class="grow">Mọi lượt trích xuất<div class="small muted">Xem cả lượt đã gán nhãn</div></div>
+    <svg class="ico sm chev"><use href="#i-chev"/></svg></a>
+  <a class="row" href="/extractions/export.jsonl"><svg class="ico"><use href="#i-download"/></svg>
+    <div class="grow">Tải nhãn (JSONL)<div class="small muted">Chứa nội dung tin — giữ kín</div></div></a>
+</div>
+<div class="section-title">Cài lên điện thoại</div>
+<div class="card"><div class="card-body small">
+  <p><b>Android (Chrome):</b> menu ⋮ › <i>Cài đặt ứng dụng</i> / <i>Thêm vào màn hình chính</i>.</p>
+  <p><b>iPhone (Safari):</b> nút Chia sẻ › <i>Thêm vào MH chính</i>.</p>
+  <p class="muted">Cần mở qua HTTPS (tailscale serve) thì mới cài được dạng app và có trang offline.</p>
+</div></div>
+<form method="post" action="/logout" class="card"><div class="card-body">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="btn block btn-dismiss">Đăng xuất</button>
+</div></form>
+{% endblock %}

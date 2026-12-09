@@ -38,6 +38,7 @@ class Group:
 
 GROUPS = [
     Group("telegram", "telegram", PY),
+    Group("gmail", "gmail", PY),
     Group("pycommon", "pycommon", PY),
     Group("whatsapp", "whatsapp", JS),
     Group("zalo", "zalo", JS),
@@ -65,7 +66,13 @@ DENY: list[tuple[str, str, tuple[str, ...]]] = [
      ("telegram",)),
     ("Python: thư viện mạng trong code nền tảng (chỉ pycommon được gọi core)",
      r"^\s*(?:import|from)\s+(httpx|aiohttp|requests|urllib\d?|http\.client|socket|websockets?|ftplib|smtplib)\b|"
-     r"\b__import__\s*\(|\bimportlib\b", ("telegram",)),
+     r"\b__import__\s*\(|\bimportlib\b", ("telegram", "gmail")),
+    # ---------------------------------------------------------------- Gmail (IMAP chỉ đọc)
+    ("Gmail IMAP: lệnh ghi/xoá/đánh dấu cờ/di chuyển",
+     r"(?<![\w$])(?:self\s*\.\s*)?imap\s*\.\s*(append|store|expunge|copy|move|create|rename|setacl|setquota|setannotation|xatom)\s*\(|"
+     r"['\"]\s*(?:STORE|APPEND|EXPUNGE|COPY|MOVE)\s*['\"]", ("gmail",)),
+    ("Gmail IMAP: không được dùng BODY[] hoặc RFC822 không có PEEK (sẽ đánh dấu đã đọc)",
+     r"\b(?:BODY\[\]|RFC822)\b", ("gmail",)),
     # ---------------------------------------------------------------- WhatsApp (Baileys)
     ("Baileys: gửi/đọc/presence/sửa chat/tải media",
      r"\b(sendMessage|sendReceipts?|readMessages|sendPresenceUpdate|presenceSubscribe|chatModify|relayMessage|"
@@ -89,11 +96,13 @@ DENY: list[tuple[str, str, tuple[str, ...]]] = [
      r"\b(?:axios|undici|got|node-fetch)\b|\bnew\s+WebSocket\s*\(|\bXMLHttpRequest\b", ("whatsapp", "zalo")),
     # ---------------------------------------------------------------- mọi connector
     ("URL cứng ngoài 127.0.0.1 (connector chỉ nói chuyện với core)", r"\b(?:https?|wss?)://(?!127\.0\.0\.1[:/])",
-     ("telegram", "pycommon", "whatsapp", "zalo", "jscommon")),
+     ("telegram", "gmail", "pycommon", "whatsapp", "zalo", "jscommon")),
 ]
 
 REQUIRE = [
     ("Telethon đặt offline sau khi kết nối", r"UpdateStatusRequest\(offline=True\)", "telegram"),
+    ("Gmail IMAP mở hộp thư ở chế độ chỉ đọc (readonly=True)", r"imap\.select\([^)]*readonly=True\)", "gmail"),
+    ("Gmail IMAP đọc bằng BODY.PEEK (không đánh dấu đã đọc)", r"BODY\.PEEK", "gmail"),
     ("Baileys markOnlineOnConnect: false", r"markOnlineOnConnect\s*:\s*false\b", "whatsapp"),
     ("Baileys syncFullHistory: false", r"syncFullHistory\s*:\s*false\b", "whatsapp"),
     ("zca-js checkUpdate: false (không gọi registry npm)", r"checkUpdate\s*:\s*false\b", "zalo"),
@@ -102,6 +111,7 @@ REQUIRE = [
 ALLOW: list[tuple[str, set[str], tuple[str, ...]]] = [
     ("client", {"connect", "disconnect", "is_user_authorized", "get_me", "qr_login", "sign_in", "start", "on",
                 "catch_up", "run_until_disconnected", "session", "is_connected", "parse_mode"}, ("telegram",)),
+    ("imap", {"login", "select", "response", "uid", "logout", "gmail"}, ("gmail",)),  # "gmail": tên miền imap.gmail.com trong chuỗi, IMAP4_SSL không có .gmail
     ("sock", {"ev", "end", "signalRepository", "groupMetadata", "groupFetchAllParticipating", "user", "authState"},
      ("whatsapp",)),
     ("api", {"getCookie", "getContext", "getGroupInfo", "listener"}, ("zalo",)),

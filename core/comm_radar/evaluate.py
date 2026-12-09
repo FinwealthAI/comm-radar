@@ -94,7 +94,7 @@ def _ref(entry: Any) -> str:
 def _check_case(case: Case) -> None:
     where = f"{case.source}#{case.id}"
     _require(bool(case.messages), where, "cần ít nhất 1 tin trong `messages`")
-    _require(case.chat.get("platform") in {"telegram", "whatsapp", "zalo"}, where, "chat.platform không hợp lệ")
+    _require(case.chat.get("platform") in {"telegram", "whatsapp", "zalo", "gmail"}, where, "chat.platform không hợp lệ")
     _require(case.chat.get("type", "group") in {"dm", "group"}, where, "chat.type phải là dm/group")
     refs = {str(t.get("ref")) for t in case.open_tasks}
     _require(all(t.get("ref") is not None and t.get("title") for t in case.open_tasks), where,

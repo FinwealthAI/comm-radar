@@ -1,36 +1,33 @@
 {% extends "base.html" %}
 {% block title %}Việc · comm-radar{% endblock %}
+{% block heading %}Việc{% endblock %}
+{% block sub %}<div class="sub">{{ tasks|length }} việc{% if q %} khớp “{{ q }}”{% endif %}</div>{% endblock %}
+{% macro qs(st, dm) -%}
+/tasks?status={{ st }}{% if dm %}&domain={{ dm }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}
+{%- endmacro %}
 {% block body %}
-<form method="get" action="/tasks" class="filters">
-  <select name="status">
-    <option value="active" {% if status == 'active' %}selected{% endif %}>Đang mở</option>
-    {% for key, label in statuses.items() %}<option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    <option value="all" {% if status == 'all' %}selected{% endif %}>Tất cả</option>
-  </select>
-  <select name="domain">
-    <option value="">Mọi mảng</option>
-    {% for d in domains %}<option value="{{ d }}" {% if domain == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
-  </select>
-  <input type="search" name="q" value="{{ q }}" placeholder="Tìm tiêu đề, người, chat">
-  <button>Lọc</button>
+<form method="get" action="/tasks">
+  <input type="hidden" name="status" value="{{ status }}">
+  {% if domain %}<input type="hidden" name="domain" value="{{ domain }}">{% endif %}
+  <label class="search"><svg class="ico sm"><use href="#i-search"/></svg>
+    <input type="search" name="q" value="{{ q }}" placeholder="Tìm tiêu đề, người, chat" enterkeyhint="search"></label>
 </form>
-<p class="muted">{{ tasks|length }} việc</p>
-<table>
-  <thead><tr><th>Độ khẩn</th><th>Việc</th><th>Người yêu cầu</th><th>Chat</th><th>Hạn</th><th>Trạng thái</th><th></th></tr></thead>
-  <tbody>
-  {% for task in tasks %}
-  <tr class="u-{{ task.urgency }}">
-    <td>{{ task.urgency|urgency }}</td>
-    <td><a href="/tasks/{{ task.id }}">{{ task.title }}</a>{% if task.kind == 'self_commitment' %} <span class="tag">tự hứa</span>{% endif %}{% if task.assignee_uncertain %} <span class="tag">chưa chắc</span>{% endif %}</td>
-    <td>{{ task.requester_name }}</td>
-    <td>{{ task.platform|platform }} › {{ task.chat_name }}</td>
-    <td>{{ task.deadline_at|local }}</td>
-    <td>{{ task.status|status }}</td>
-    <td class="actions">{% set next = here %}{% include "_actions.html" %}</td>
-  </tr>
-  {% else %}
-  <tr><td colspan="7" class="muted">Không có việc nào.</td></tr>
+<div class="chips" role="tablist">
+  <a class="chip{{ ' on' if status == 'active' }}" href="{{ qs('active', domain) }}">Đang mở</a>
+  {% for key, label in statuses.items() %}
+  <a class="chip{{ ' on' if status == key }}" href="{{ qs(key, domain) }}">{{ label|capitalize }}{% if key == 'candidate' and counts.review %} <span class="n">{{ counts.review }}</span>{% endif %}</a>
   {% endfor %}
-  </tbody>
-</table>
+  <a class="chip{{ ' on' if status == 'all' }}" href="{{ qs('all', domain) }}">Tất cả</a>
+</div>
+<div class="chips">
+  <a class="chip{{ ' on' if not domain }}" href="{{ qs(status, '') }}">Mọi mảng</a>
+  {% for d in domains %}<a class="chip{{ ' on' if domain == d }}" href="{{ qs(status, d) }}">{{ d }}</a>{% endfor %}
+</div>
+<div class="cards">
+  {% for task in tasks %}
+    {% set next = here %}{% set remove_on = '' %}{% set swipe = false %}{% set show_status = true %}
+    {% include "_task_card.html" %}
+  {% endfor %}
+  <div class="empty{{ ' hidden' if tasks }}" data-empty><span class="big">∅</span>Không có việc nào.</div>
+</div>
 {% endblock %}

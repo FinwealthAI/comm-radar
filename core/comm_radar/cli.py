@@ -4,6 +4,8 @@
   comm-radar sync-config [--overwrite]   nạp config/radar.yaml vào DB (mặc định không đè sửa đổi từ web UI)
   comm-radar snapshot DEST         sao lưu DB (vẫn mã hoá bằng DB_KEY) ra file DEST
   comm-radar check-llm             kiểm tra LLM trên máy (endpoint riêng tư, model có, trả JSON được)
+  comm-radar aliases [--test TEXT]  liệt kê bí danh tự sinh (NG-/TC-) để chuyển vào config/aliases.yaml;
+                                   --test: xem một câu sau bảng bí danh + mẫu cố định
 
 Biến môi trường đọc từ môi trường hoặc file .env (ENV_FILE=… để chỉ file khác); biến đã có không bị đè.
 """
@@ -92,6 +94,25 @@ def cmd_sync_config(settings: Settings, overwrite: bool) -> None:
     print(f"Đã nạp {settings.config_file}: {counts}")
 
 
+def cmd_aliases(settings: Settings, test: str) -> None:
+    from .db import Database
+    from .pseudonym import Pseudonymizer
+
+    db = Database(settings.db_path, settings.db_key)
+    try:
+        pz = Pseudonymizer(db, key=settings.alias_key, table_path=settings.aliases_file)
+        if test:
+            print(pz.deterministic(test))
+            return
+        rows = db.all("SELECT alias, kind, name, first_seen, last_seen FROM pii_aliases ORDER BY last_seen DESC")
+        print(f"Bảng bí danh: {settings.aliases_file} ({len(pz.entries)} mục) · chờ dò: {pz.pending_count()}")
+        print(f"Bí danh tự sinh ({len(rows)}) — muốn đặt tên dễ nhớ thì thêm vào bảng (alias mới + names: [tên]):")
+        for r in rows:
+            print(f"  {r['alias']:9s} {r['kind']:6s} {r['name']}  (gặp lần cuối {r['last_seen'][:10]})")
+    finally:
+        db.close()
+
+
 def cmd_snapshot(settings: Settings, dest: Path) -> None:
     from .db import Database
 
@@ -174,6 +195,8 @@ def main(argv: list[str] | None = None) -> None:
     snap = sub.add_parser("snapshot")
     snap.add_argument("dest", type=Path)
     sub.add_parser("check-llm")
+    al = sub.add_parser("aliases", help="bí danh tự sinh (LLM trên máy tìm thấy) + thử bảng bí danh")
+    al.add_argument("--test", default="", help="câu cần thử (chỉ lớp bảng bí danh + mẫu cố định)")
     ev = sub.add_parser("eval", help="đo chất lượng trích việc trên bộ ca có đáp án (LLM cục bộ, DB tạm trong RAM)")
     ev.add_argument("paths", type=Path, nargs="+", help="file .yaml hoặc thư mục chứa ca (vd eval/cases)")
     ev.add_argument("--report", type=Path, help="ghi báo cáo markdown ra file")
@@ -192,6 +215,8 @@ def main(argv: list[str] | None = None) -> None:
             cmd_sync_config(settings, args.overwrite)
         elif args.cmd == "snapshot":
             cmd_snapshot(settings, args.dest)
+        elif args.cmd == "aliases":
+            cmd_aliases(settings, args.test)
         elif args.cmd == "check-llm":
             raise SystemExit(0 if asyncio.run(_check_llm(settings)) else 1)
         elif args.cmd == "eval":

@@ -11,7 +11,7 @@ chats:
   - {platform: zalo, chat_id: "1234567890123456789", name: "Nhóm KH VIP", domain_tag: thp, urgent_alert: true}
   - {platform: telegram, chat_id: "-1001234567890", name: "Phòng Môi giới", domain_tag: thp}
   - {platform: whatsapp, chat_id: "84901234567@s.whatsapp.net", name: "Chị Lan", domain_tag: thp, debounce_seconds: 60}
-  - {platform: zalo, chat_id: "9876543210", name: "Vợ", domain_tag: personal}
+  - {platform: zalo, chat_id: "9876543210", name: "Vợ", domain_tag: personal, mcp: false}   # trích việc trên máy, KHÔNG ra MCP
   - {platform: telegram, chat_id: "-1009999999999", name: "Tin nhanh CK", enabled: true, extract: false}   # chỉ lưu, không trích
 
 contacts:

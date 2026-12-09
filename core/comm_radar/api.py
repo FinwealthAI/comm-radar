@@ -2,12 +2,16 @@
 
 - POST /internal/messages  {"messages": [IncomingMessage…]}  — Bearer INTERNAL_TOKEN
 - POST /internal/status    ConnectorStatus (kiêm nhịp tim)     — Bearer INTERNAL_TOKEN
+- POST /internal/alias-names {"aliases": ["NG-…"]} → {"names": {"NG-…": "tên"}} — Bearer NAMES_TOKEN (trống = tắt).
+  Chỉ cho alias-guard (central-brain) đổi bí danh tự sinh về tên trong tin GỬI CHỦ; không liệt kê toàn bảng.
 - GET  /healthz            200 {"ok": true} | 503 — không lộ dữ liệu (cho deadman.sh/uptime check)
 """
 
 from __future__ import annotations
 
 import hmac
+import json
+import re
 from collections import Counter
 from collections.abc import Callable
 
@@ -23,6 +27,8 @@ from .ingest import ingest
 from .models import ConnectorStatus, IncomingBatch
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
+AUTO_ALIAS = re.compile(r"(?:NG|TC)-[A-Z2-7]{5}")
+MAX_NAME_LOOKUPS = 50
 
 
 def bearer_ok(header: str | None, token: str) -> bool:
@@ -75,6 +81,26 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         repo.upsert_connector(db, status.platform, status.state, status.detail, status.qr, status.fail_count)
         return JSONResponse({"ok": True})
 
+    async def post_alias_names(request: Request) -> JSONResponse:
+        if not bearer_ok(request.headers.get("authorization"), settings.names_token):
+            return unauthorized()
+        body = await _read_json_body(request)
+        if isinstance(body, JSONResponse):
+            return body
+        try:
+            asked = json.loads(body).get("aliases")
+        except (ValueError, AttributeError):
+            asked = None
+        if not isinstance(asked, list) or len(asked) > MAX_NAME_LOOKUPS:
+            return JSONResponse({"error": "invalid"}, status_code=422)
+        wanted = sorted({a for a in asked if isinstance(a, str) and AUTO_ALIAS.fullmatch(a)})
+        names: dict[str, str] = {}
+        if wanted:
+            rows = db.all(f"SELECT alias, name FROM pii_aliases WHERE alias IN ({', '.join('?' for _ in wanted)}) "
+                          "ORDER BY last_seen", tuple(wanted))
+            names = {r["alias"]: r["name"] for r in rows}  # nhiều tên cùng bí danh: lấy tên gặp gần nhất
+        return JSONResponse({"names": names})
+
     async def healthz(request: Request) -> JSONResponse:
         ok = is_alive()
         return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
@@ -82,5 +108,6 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
     return [
         Route("/internal/messages", post_messages, methods=["POST"]),
         Route("/internal/status", post_status, methods=["POST"]),
+        Route("/internal/alias-names", post_alias_names, methods=["POST"]),
         Route("/healthz", healthz, methods=["GET"]),
     ]

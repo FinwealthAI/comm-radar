@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Duyệt · comm-radar{% endblock %}
+{% block heading %}Chờ duyệt{% endblock %}
+{% block sub %}<div class="sub">{{ tasks|length }} việc AI vừa trích, cần bạn xác nhận</div>{% endblock %}
+{% block body %}
+{% if health_warnings %}
+<a class="banner bad" href="/connectors">⚠ {{ health_warnings|join(' · ') }}</a>
+{% endif %}
+{% if tasks %}<p class="hint touch">Vuốt phải để <b>Nhận</b> · vuốt trái để <b>Bỏ</b></p>{% endif %}
+<div class="cards">
+  {% for task in tasks %}
+    {% set next = '/review' %}{% set remove_on = '*' %}{% set swipe = true %}
+    {% include "_task_card.html" %}
+  {% endfor %}
+  <div class="empty{{ ' hidden' if tasks }}" data-empty>
+    <span class="big">✓</span>
+    <b>Đã duyệt hết</b>
+    <p class="small">Không còn việc nào chờ xác nhận. <a href="/tasks">Xem việc đang mở</a></p>
+  </div>
+</div>
+{% if due_soon %}
+<div class="section-title">Sắp đến hạn</div>
+<div class="cards">
+  {% for task in due_soon %}
+    {% set next = '/review' %}{% set remove_on = 'done dismissed' %}{% set swipe = false %}{% set show_quote = false %}
+    {% include "_task_card.html" %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

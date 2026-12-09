@@ -14,7 +14,7 @@ import yaml
 from . import repo
 from .db import Database
 
-PLATFORMS = {"telegram", "whatsapp", "zalo"}
+PLATFORMS = {"telegram", "whatsapp", "zalo", "gmail"}
 DOMAIN_TAGS = {"thp", "finwealth", "private_finance", "health", "personal", "other"}
 
 
@@ -61,6 +61,8 @@ def apply_config(db: Database, data: dict[str, Any], *, overwrite: bool = False)
                 "enabled": int(bool(item.get("enabled", True))),
                 "extract_enabled": int(bool(item.get("extract", True))),
                 "urgent_alert": int(bool(item.get("urgent_alert", False))),
+                # mcp: false → vẫn trích việc trên máy, nhưng KHÔNG BAO GIỜ ra MCP (central-brain / LLM đám mây)
+                "mcp_visible": int(bool(item.get("mcp", True))),
                 "default_domain_tag": tag,
                 # gỡ debounce_seconds khỏi YAML rồi --overwrite → về mặc định (NULL)
                 "debounce_seconds": int(debounce) if debounce is not None else None,

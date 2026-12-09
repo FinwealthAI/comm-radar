@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ chat.chat_name or chat.chat_id }} · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/chats?view={{ view }}" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}{{ chat.chat_name or chat.chat_id }}{% endblock %}
+{% block sub %}<div class="sub">{{ chat.platform|platform }} · {{ 'nhóm' if chat.chat_type == 'group' else 'riêng' }}{% if chat.last_seen_at %} · tin cuối {{ chat.last_seen_at|ago }}{% endif %}</div>{% endblock %}
+{% block body %}
+{% if view != 'watched' %}
+<p class="banner{{ ' info' if view == 'new' }}">{{ 'Chat mới phát hiện — chưa lưu nội dung.' if view == 'new' else 'Chat này đã bị bỏ qua.' }} Bật “Theo dõi” rồi Lưu để bắt đầu.</p>
+{% endif %}
+<article class="card">
+  <form method="post" action="/chats/{{ chat.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="/chats/{{ chat.id }}">
+    <div class="card-body">
+      <label class="switch-row"><span class="grow">Theo dõi<span class="desc">Lưu tin của chat này</span></span>
+        <input class="switch" type="checkbox" name="enabled" value="1" {% if chat.enabled %}checked{% endif %}></label>
+      <label class="switch-row"><span class="grow">Trích việc<span class="desc">Cho AI đọc để tìm việc giao cho bạn</span></span>
+        <input class="switch" type="checkbox" name="extract_enabled" value="1" {% if chat.extract_enabled %}checked{% endif %}></label>
+      <label class="switch-row"><span class="grow">Báo khẩn<span class="desc">Việc gấp / VIP giao báo ngay qua Radar Bot</span></span>
+        <input class="switch" type="checkbox" name="urgent_alert" value="1" {% if chat.urgent_alert %}checked{% endif %}></label>
+      <label class="switch-row"><span class="grow">Ra MCP<span class="desc">Cho central-brain đọc (đã ẩn danh). Tắt: chỉ xử lý trên máy</span></span>
+        <input class="switch" type="checkbox" name="mcp_visible" value="1" {% if chat.mcp_visible %}checked{% endif %}></label>
+    </div>
+    <div class="card-body fields two">
+      <label class="field"><span>Mảng mặc định</span><select name="default_domain_tag">{% for d in domains %}<option value="{{ d }}" {% if chat.default_domain_tag == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Ưu tiên (0–10)</span><input type="number" inputmode="decimal" name="priority_weight" step="0.1" min="0" max="10" value="{{ chat.priority_weight }}"></label>
+      <label class="field"><span>Gom tin (giây)</span><input type="number" inputmode="numeric" name="debounce_seconds" min="0" max="3600" value="{{ chat.debounce_seconds if chat.debounce_seconds is not none else '' }}" placeholder="mặc định"></label>
+    </div>
+    <div class="actions"><button class="btn primary">Lưu</button></div>
+  </form>
+</article>
+{% if view == 'new' %}
+<form method="post" action="/chats/{{ chat.id }}/set">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/chats?view=new">
+  <button class="btn block btn-dismiss" name="action" value="ignore">Bỏ qua chat này</button>
+</form>
+{% endif %}
+<p class="small muted center">ID: {{ chat.chat_id }} · nguồn cấu hình: {{ chat.source }}</p>
+{% endblock %}

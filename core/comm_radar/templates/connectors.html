@@ -1,37 +1,46 @@
 {% extends "base.html" %}
 {% block head %}<meta http-equiv="refresh" content="{{ refresh }}">{% endblock %}
 {% block title %}Kết nối · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Kết nối{% endblock %}
+{% block sub %}<div class="sub">Tự làm mới mỗi {{ refresh }} giây</div>{% endblock %}
 {% block body %}
-<h1>Kết nối</h1>
-<table>
-  <thead><tr><th>Nền tảng</th><th>Trạng thái</th><th>Nhịp tim</th><th>Chi tiết</th></tr></thead>
-  <tbody>
+{% if info.shadow_mode %}<p class="banner info"><b>SHADOW MODE</b> — đang trích việc nhưng không gửi thông báo việc qua Radar Bot.</p>{% endif %}
+
+<div class="stats">
+  <div class="stat"><b>{{ info.queue.pending }}</b><span>tin chờ xử lý</span></div>
+  <div class="stat{{ ' bad' if info.queue.failed }}"><b>{{ info.queue.failed }}</b><span>tin lỗi</span></div>
+  <div class="stat{{ ' bad' if info.llm.ok == false }}"><b>{% if info.llm.ok is none %}—{% elif info.llm.ok %}OK{% else %}LỖI{% endif %}</b><span>LLM</span></div>
+</div>
+
+<div class="list">
   {% for c in info.connectors %}
-  <tr class="s-{{ c.state }}">
-    <td>{{ c.platform|platform }}</td>
-    <td>{{ c.state }}</td>
-    <td>{% if c.heartbeat_age_s is not none %}{{ c.heartbeat_age_s }} giây trước{% else %}—{% endif %}</td>
-    <td>{{ c.detail }}</td>
-  </tr>
+  {% set good = c.state == 'connected' %}
+  <div class="row">
+    <span class="dot {{ 'ok' if good else ('warn' if c.state in ('qr_required', 'stale', 'reconnecting', 'starting') else 'bad') }}"></span>
+    <div class="grow">
+      <b>{{ c.platform|platform }}</b> <span class="pill{{ ' ok' if good else ' warn' }}">{{ c.state|cstate }}</span>
+      <div class="small muted">{% if c.heartbeat_age_s is not none %}nhịp tim {{ c.heartbeat_age_s }} giây trước{% else %}chưa có nhịp tim{% endif %}{% if c.detail %} · {{ c.detail }}{% endif %}</div>
+    </div>
+  </div>
   {% if c.platform in qr_errors %}
-  <tr><td colspan="4" class="error">Connector gửi mã QR không hợp lệ — khởi động lại connector {{ c.platform|platform }}.</td></tr>
+  <div class="row error">Connector gửi mã QR không hợp lệ — khởi động lại connector {{ c.platform|platform }}.</div>
   {% endif %}
   {% if qr[c.platform] %}
-  <tr><td colspan="4" class="qr">
-    <p>Mở {{ c.platform|platform }} trên điện thoại › Thiết bị liên kết › quét mã (mã đổi liên tục, trang tự làm mới):</p>
+  <div class="qr">
+    <p class="small">Mở {{ c.platform|platform }} trên điện thoại › Thiết bị liên kết › quét mã (mã đổi liên tục, trang tự làm mới)</p>
     {{ qr[c.platform] }}
-  </td></tr>
+  </div>
   {% endif %}
   {% else %}
-  <tr><td colspan="4" class="muted">Chưa có connector nào báo trạng thái.</td></tr>
+  <div class="empty">Chưa có connector nào báo trạng thái.</div>
   {% endfor %}
-  </tbody>
-</table>
-<h2>Xử lý</h2>
-<ul>
-  <li>Hàng chờ: {{ info.queue.pending }} tin chờ{% if info.queue.oldest_pending %} (cũ nhất nhận lúc {{ info.queue.oldest_pending|local }}){% endif %}, {{ info.queue.failed }} tin lỗi</li>
-  <li>LLM {{ info.llm.model }}: {% if info.llm.ok is none %}chưa gọi{% elif info.llm.ok %}chạy{% else %}<b>KHÔNG gọi được</b> từ {{ info.llm.since|local }} — {{ info.llm.last_error }}{% endif %}</li>
-  {% if info.processing %}<li>Đang xử lý: {{ info.processing }}</li>{% endif %}
-  {% if info.shadow_mode %}<li><b>SHADOW MODE</b>: đang trích việc nhưng không gửi thông báo việc qua Radar Bot.</li>{% endif %}
-</ul>
+</div>
+
+<div class="section-title">Xử lý</div>
+<div class="list">
+  <div class="row"><div class="grow">Hàng chờ<div class="small muted">{{ info.queue.pending }} tin chờ{% if info.queue.oldest_pending %} · cũ nhất nhận lúc {{ info.queue.oldest_pending|local }}{% endif %} · {{ info.queue.failed }} tin lỗi</div></div></div>
+  <div class="row"><div class="grow">LLM {{ info.llm.model }}<div class="small {{ 'error' if info.llm.ok == false else 'muted' }}">{% if info.llm.ok is none %}chưa gọi{% elif info.llm.ok %}đang chạy{% else %}KHÔNG gọi được từ {{ info.llm.since|local }} — {{ info.llm.last_error }}{% endif %}</div></div></div>
+  {% if info.processing %}<div class="row"><div class="grow">Đang xử lý<div class="small muted">{{ info.processing }}</div></div></div>{% endif %}
+</div>
 {% endblock %}

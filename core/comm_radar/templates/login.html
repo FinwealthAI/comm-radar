@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radar">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" type="image/png" href="/static/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/style.css">
+<title>Đăng nhập · comm-radar</title>
+</head>
+<body>
+<main class="login">
+  <div class="empty">
+    <img src="/static/icons/icon-192.png" alt="" width="72" height="72">
+    <h1>comm-radar</h1>
+  </div>
+  {% if error %}<p class="banner bad" role="alert">{{ error }}</p>{% elif msg %}<p class="banner info" role="status">{{ msg }}</p>{% endif %}
+  <form class="card" method="post" action="/login">
+    <div class="card-body fields">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label class="field"><span>Tên đăng nhập</span>
+        <input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label class="field"><span>Mật khẩu</span>
+        <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+      <button class="btn primary block">Đăng nhập</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

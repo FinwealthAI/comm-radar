@@ -55,6 +55,7 @@ def touch_chat(db: Database, chat: Row, chat_name: str) -> None:
 
 CHAT_FIELDS = {
     "enabled", "extract_enabled", "urgent_alert", "debounce_seconds", "default_domain_tag", "priority_weight", "chat_name",
+    "mcp_visible", "ignored",
 }
 
 
@@ -272,18 +273,34 @@ def bump_attempts(db: Database, row_ids: list[int], max_attempts: int) -> int:
         )
 
 
-def search_messages(db: Database, query: str, *, chat_name: str | None, since: datetime, limit: int) -> list[Row]:
+def _any_like(column: str, names: list[str], params: list[Any]) -> str:
+    """(col LIKE ? OR col LIKE ? …) — một nhóm tên thật của cùng một bí danh."""
+    params.extend(like_pattern(norm(n)) for n in names)
+    return "(" + " OR ".join(f"{column} LIKE ? ESCAPE '\\'" for _ in names) + ")"
+
+
+def search_messages(db: Database, query: str, *, chat_name: str | None, since: datetime, limit: int,
+                    name_groups: list[list[str]] | None = None, chat_names: list[str] | None = None,
+                    mcp_only: bool = False) -> list[Row]:
+    """`name_groups`: mỗi nhóm = các tên thật của một bí danh (khớp một trong số đó, trong nội dung HOẶC tên người gửi).
+    `chat_names`: lọc chat theo một trong các tên. `mcp_only`: bỏ chat có mcp_visible = 0 (và tin không thuộc chat nào)."""
     sql = """SELECT m.platform, m.chat_id, w.chat_name, m.sender_name, m.is_from_me, m.text, m.caption, m.attachment_type,
                     m.sent_at
              FROM messages m LEFT JOIN watched_chats w ON w.platform = m.platform AND w.chat_id = m.chat_id
              WHERE m.deleted = 0 AND m.sent_at >= ?"""
     params: list[Any] = [iso(since)]
+    if mcp_only:
+        sql += " AND w.mcp_visible = 1"
     for word in norm(query).split():
         sql += " AND m.text_norm LIKE ? ESCAPE '\\'"
         params.append(like_pattern(word))
+    for names in name_groups or []:
+        sql += " AND (" + _any_like("m.text_norm", names, params) + " OR " + _any_like("norm(m.sender_name)", names, params) + ")"
     if chat_name:
         sql += " AND norm(w.chat_name) LIKE ? ESCAPE '\\'"
         params.append(like_pattern(norm(chat_name)))
+    if chat_names:
+        sql += " AND " + _any_like("norm(w.chat_name)", chat_names, params)
     sql += " ORDER BY m.sent_at DESC LIMIT ?"
     params.append(limit)
     return db.all(sql, tuple(params))
@@ -374,10 +391,16 @@ def add_event(db: Database, task_id: int, kind: str, note: str = "") -> None:
 
 def list_tasks(db: Database, *, statuses: tuple[str, ...] = ACTIVE_STATUSES, domain_tag: str | None = None,
                urgency: str | None = None, due_before: datetime | None = None, requester: str | None = None,
-               platform: str | None = None, kind: str | None = None, limit: int = 100) -> list[Row]:
+               platform: str | None = None, kind: str | None = None, limit: int = 100,
+               requester_any: list[str] | None = None, mcp_only: bool = False) -> list[Row]:
     statuses = tuple(s for s in statuses if s in TASK_STATUSES) or ACTIVE_STATUSES
     sql = f"SELECT * FROM tasks WHERE status IN ({', '.join('?' for _ in statuses)})"
     params: list[Any] = list(statuses)
+    if mcp_only:
+        sql += """ AND EXISTS (SELECT 1 FROM watched_chats w WHERE w.platform = tasks.platform AND w.chat_id = tasks.chat_id
+                               AND w.mcp_visible = 1)"""
+    if requester_any:
+        sql += " AND " + _any_like("norm(requester_name)", requester_any, params)
     if domain_tag:
         sql += " AND domain_tag = ?"
         params.append(domain_tag)

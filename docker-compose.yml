@@ -27,6 +27,7 @@ services:
     environment:
       DB_PATH: /data/comm_radar.db
       RADAR_CONFIG: /config/radar.yaml
+      ALIASES_FILE: /config/aliases.yaml
     volumes:
       - ./data/core:/data
       - ./config:/config:ro
@@ -75,3 +76,43 @@ services:
     volumes: ["./data/zalo:/data"]
     depends_on: [core]
     profiles: [zalo]
+
+  gmail:
+    <<: *hardening
+    build: {context: ./connectors, dockerfile: gmail/Dockerfile}
+    image: comm-radar/gmail:local
+    environment:
+      CORE_URL: http://127.0.0.1:${HTTP_PORT:-8710}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?thiếu INTERNAL_TOKEN trong .env}
+      DATA_DIR: /data
+      GMAIL_USER: ${GMAIL_USER:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      GMAIL_POLL_SECONDS: ${GMAIL_POLL_SECONDS:-120}
+      GMAIL_LOOKBACK_DAYS: ${GMAIL_LOOKBACK_DAYS:-3}
+      GMAIL_QUERY: ${GMAIL_QUERY:-}
+      GMAIL_ALLOW_SENDERS: ${GMAIL_ALLOW_SENDERS:-}
+      GMAIL_CHAT_ID: ${GMAIL_CHAT_ID:-gmail:primary}
+      GMAIL_CHAT_NAME: ${GMAIL_CHAT_NAME:-Gmail (Hộp thư chính)}
+    volumes: ["./data/gmail:/data"]
+    depends_on: [core]
+    profiles: [gmail]
+
+  gmail2:
+    <<: *hardening
+    build: {context: ./connectors, dockerfile: gmail/Dockerfile}
+    image: comm-radar/gmail:local
+    environment:
+      CORE_URL: http://127.0.0.1:${HTTP_PORT:-8710}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?thiếu INTERNAL_TOKEN trong .env}
+      DATA_DIR: /data
+      GMAIL_USER: ${GMAIL2_USER:-}
+      GMAIL_APP_PASSWORD: ${GMAIL2_APP_PASSWORD:-}
+      GMAIL_POLL_SECONDS: ${GMAIL2_POLL_SECONDS:-120}
+      GMAIL_LOOKBACK_DAYS: ${GMAIL2_LOOKBACK_DAYS:-3}
+      GMAIL_QUERY: ${GMAIL2_QUERY:-}
+      GMAIL_ALLOW_SENDERS: ${GMAIL2_ALLOW_SENDERS:-}
+      GMAIL_CHAT_ID: ${GMAIL2_CHAT_ID:-gmail:secondary}
+      GMAIL_CHAT_NAME: ${GMAIL2_CHAT_NAME:-Gmail (Tài khoản 2)}
+    volumes: ["./data/gmail2:/data"]
+    depends_on: [core]
+    profiles: [gmail2]

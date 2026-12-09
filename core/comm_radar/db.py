@@ -161,6 +161,33 @@ MIGRATIONS: list[str] = [
     CREATE INDEX ix_outbox_pending ON outbox (state, not_before);
     ALTER TABLE tasks ADD COLUMN deadline_alerted_at TEXT;
     """,
+    # 3: ẩn danh trước khi ra MCP. mcp_visible = 0 → chat vẫn được trích việc cục bộ nhưng KHÔNG BAO GIỜ ra MCP.
+    # pii_scan: kết quả LLM cục bộ dò tên/địa chỉ còn sót, theo hash của văn bản đã qua bảng bí danh + mẫu cố định.
+    # pii_aliases: bí danh tự sinh cho tên LLM tìm thấy (để chủ xem và chuyển vào config/aliases.yaml).
+    """
+    ALTER TABLE watched_chats ADD COLUMN mcp_visible INTEGER NOT NULL DEFAULT 1;
+    CREATE TABLE pii_scan (
+        hash TEXT PRIMARY KEY,
+        text TEXT NOT NULL DEFAULT '',
+        spans TEXT,
+        state TEXT NOT NULL DEFAULT 'pending',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        used_at TEXT NOT NULL
+    );
+    CREATE INDEX ix_pii_scan_state ON pii_scan (state, created_at);
+    CREATE TABLE pii_aliases (
+        alias TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        first_seen TEXT NOT NULL,
+        last_seen TEXT NOT NULL
+    );
+    """,
+    # 4: chat mới phát hiện mà bạn đã "bỏ qua" (không theo dõi, ẩn khỏi hàng chờ phân loại trên web)
+    """
+    ALTER TABLE watched_chats ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

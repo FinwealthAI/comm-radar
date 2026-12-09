@@ -67,7 +67,17 @@ curl -s http://127.0.0.1:8710/healthz                    # {"ok": true}
 docker compose exec core comm-radar check-llm            # core gọi được Ollama
 ```
 
-Mở web UI từ điện thoại hoặc laptop: `http://<IP Tailscale>:8710`, đăng nhập bằng `WEB_USER`/`WEB_PASSWORD`. Kết nối Tailscale đã được mã hoá WireGuard. Muốn có HTTPS thì dùng thêm `tailscale serve`.
+Mở web UI từ điện thoại hoặc laptop: `http://<IP Tailscale>:8710`, đăng nhập bằng `WEB_USER`/`WEB_PASSWORD` qua form đăng nhập. Phiên được giữ trong cookie `WEB_SESSION_DAYS` ngày (mặc định 30, còn dùng thì tự gia hạn); bấm **Thêm › Đăng xuất** để xoá phiên trên thiết bị đó, đổi `WEB_PASSWORD` để huỷ phiên trên mọi thiết bị. Kết nối Tailscale đã được mã hoá WireGuard. Muốn có HTTPS thì dùng thêm `tailscale serve`.
+
+**Cài lên điện thoại như app (PWA).** Trình duyệt chỉ cho cài app và chạy trang offline khi trang mở qua HTTPS, nên bật `tailscale serve` (chứng chỉ do Tailscale cấp, chỉ trong tailnet):
+
+```bash
+sudo tailscale serve --bg 8710          # https://<máy>.<tailnet>.ts.net → 127.0.0.1:8710
+```
+
+Thêm `<máy>.<tailnet>.ts.net:*` vào `ALLOWED_HOSTS`, `docker compose up -d core`, rồi trên điện thoại mở `https://<máy>.<tailnet>.ts.net`:
+Android (Chrome) › menu ⋮ › *Cài đặt ứng dụng*; iPhone (Safari) › Chia sẻ › *Thêm vào MH chính*. App mở thẳng màn **Duyệt**:
+vuốt phải để nhận việc, vuốt trái để bỏ. Manifest, `sw.js`, icon và trang offline không cần đăng nhập (không chứa dữ liệu); service worker không lưu đệm trang có dữ liệu việc/tin nhắn.
 
 ## 4. Đăng nhập các nền tảng
 

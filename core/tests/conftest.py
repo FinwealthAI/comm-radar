@@ -14,6 +14,7 @@ INTERNAL = "i" * 32
 MCP_TOKEN = "m" * 32
 BOT_TOKEN = "123456:SECRET-bot-token"
 OWNER = "777"
+ALIAS_KEY = "a" * 32
 
 
 def make_settings(tmp_path: Path, **overrides) -> Settings:
@@ -60,4 +61,5 @@ def svc(settings):
     """Settings cho app đầy đủ: có token nội bộ/MCP/Bot, tắt giờ yên lặng."""
     return dataclasses.replace(settings, internal_token=INTERNAL, mcp_read_token=MCP_TOKEN, bot_token=BOT_TOKEN,
                                bot_owner_id=OWNER, quiet_hours=None, sweep_interval_s=15,
-                               web_password="mat-khau-web-dai")
+                               web_password="mat-khau-web-dai", alias_key=ALIAS_KEY,
+                               aliases_file=settings.db_path.parent / "aliases.yaml")

@@ -1,30 +1,99 @@
 {% extends "base.html" %}
 {% block title %}Chat · comm-radar{% endblock %}
-{% macro chat_rows(chats) %}
-<table>
-  <thead><tr><th>Chat</th><th>Theo dõi</th><th>Trích việc</th><th>Báo khẩn</th><th>Gom tin (giây)</th><th>Mảng</th><th>Ưu tiên</th><th>Lần cuối</th><th></th></tr></thead>
-  <tbody>
-  {% for c in chats %}
-  <tr>
-    <td>{{ c.platform|platform }} › {{ c.chat_name or c.chat_id }} <span class="muted">({{ 'nhóm' if c.chat_type == 'group' else 'riêng' }})</span></td>
-    <td><input type="checkbox" name="enabled" value="1" form="c{{ c.id }}" {% if c.enabled %}checked{% endif %}></td>
-    <td><input type="checkbox" name="extract_enabled" value="1" form="c{{ c.id }}" {% if c.extract_enabled %}checked{% endif %}></td>
-    <td><input type="checkbox" name="urgent_alert" value="1" form="c{{ c.id }}" {% if c.urgent_alert %}checked{% endif %}></td>
-    <td><input type="number" name="debounce_seconds" min="0" max="3600" class="num" form="c{{ c.id }}" value="{{ c.debounce_seconds if c.debounce_seconds is not none else '' }}" placeholder="mặc định"></td>
-    <td><select name="default_domain_tag" form="c{{ c.id }}">{% for d in domains %}<option value="{{ d }}" {% if c.default_domain_tag == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></td>
-    <td><input type="number" name="priority_weight" step="0.1" min="0" max="10" class="num" form="c{{ c.id }}" value="{{ c.priority_weight }}"></td>
-    <td class="muted">{{ c.last_seen_at|local }}</td>
-    <td><form id="c{{ c.id }}" method="post" action="/chats/{{ c.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Lưu</button></form></td>
-  </tr>
-  {% else %}
-  <tr><td colspan="9" class="muted">Không có.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+{% block heading %}Chat{% endblock %}
+{% block sub %}<div class="sub">{{ views.new }} mới · {{ views.watched }} đang theo dõi · {{ views.ignored }} đã bỏ qua</div>{% endblock %}
+{% macro url(v=view, p=platform, t=ctype, s=sort) -%}
+/chats?view={{ v }}{% if p %}&platform={{ p }}{% endif %}{% if t %}&type={{ t }}{% endif %}{% if s != 'recent' %}&sort={{ s }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}
+{%- endmacro %}
+{% macro move(c, action, label, cls, swipe='') %}
+<form method="post" action="/chats/{{ c.id }}/set" data-ajax{% if swipe %} data-swipe="{{ swipe }}"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+  <input type="hidden" name="action" value="{{ action }}">
+  <button class="btn sm {{ cls }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% macro toggle(c, field, label) %}
+<form method="post" action="/chats/{{ c.id }}/set" data-ajax data-toggle>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+  <input type="hidden" name="action" value="{{ field }}"><input type="hidden" name="value" value="{{ '0' if c[field] else '1' }}">
+  <button class="tg{{ ' on' if c[field] }}" aria-pressed="{{ 'true' if c[field] else 'false' }}">{{ label }}</button>
+</form>
 {% endmacro %}
 {% block body %}
-<h1>Chat đang theo dõi</h1>
-{{ chat_rows(watched) }}
-<h2>Chat mới phát hiện (chưa theo dõi — chỉ lưu tên, không lưu nội dung)</h2>
-{{ chat_rows(discovered) }}
+<div class="segmented" role="tablist">
+  <a class="{{ 'on' if view == 'new' }}" href="{{ url(v='new', p='') }}">Mới{% if views.new %} <span class="n">{{ views.new }}</span>{% endif %}</a>
+  <a class="{{ 'on' if view == 'watched' }}" href="{{ url(v='watched', p='') }}">Theo dõi <span class="n">{{ views.watched }}</span></a>
+  <a class="{{ 'on' if view == 'ignored' }}" href="{{ url(v='ignored', p='') }}">Bỏ qua <span class="n">{{ views.ignored }}</span></a>
+</div>
+
+<form method="get" action="/chats" class="toolbar">
+  <input type="hidden" name="view" value="{{ view }}">
+  {% if platform %}<input type="hidden" name="platform" value="{{ platform }}">{% endif %}
+  <label class="search"><svg class="ico sm"><use href="#i-search"/></svg>
+    <input type="search" name="q" value="{{ q }}" placeholder="Tìm tên chat" enterkeyhint="search"></label>
+  <select name="type" data-autosubmit aria-label="Loại chat">
+    <option value="">Mọi loại</option>
+    <option value="group" {% if ctype == 'group' %}selected{% endif %}>Nhóm</option>
+    <option value="private" {% if ctype == 'private' %}selected{% endif %}>Riêng</option>
+  </select>
+  <select name="sort" data-autosubmit aria-label="Sắp xếp">
+    <option value="recent" {% if sort == 'recent' %}selected{% endif %}>Tin mới nhất</option>
+    <option value="name" {% if sort == 'name' %}selected{% endif %}>Tên A–Z</option>
+  </select>
+</form>
+<div class="chips">
+  <a class="chip{{ ' on' if not platform }}" href="{{ url(p='') }}">Tất cả</a>
+  {% for p, n in platforms.items() %}<a class="chip{{ ' on' if platform == p }}" href="{{ url(p=p) }}">{{ p|platform }} <span class="n">{{ n }}</span></a>{% endfor %}
+</div>
+
+{% if view == 'new' and chats %}<p class="hint touch">Vuốt phải để <b>Theo dõi</b> · vuốt trái để <b>Bỏ qua</b> · hoặc chọn nhiều</p>{% endif %}
+
+<form id="bulk" method="post" action="/chats/bulk">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+</form>
+
+<div class="list chat-list">
+  {% for c in chats %}
+  {% if view == 'new' %}<div class="swipe-wrap flat"><div class="swipe-bg" aria-hidden="true"><span class="r">✓ Theo dõi</span><span class="l">Bỏ qua ✕</span></div>{% endif %}
+  <div class="chat-row card{{ ' swipe' if view == 'new' }}" data-card data-remove-on="{{ 'follow ignore restore unfollow' }}">
+    <label class="pick-box" aria-label="Chọn"><input type="checkbox" class="pick" name="ids" value="{{ c.id }}" form="bulk"></label>
+    <span class="avatar p-{{ c.platform }}">{{ (c.chat_name or c.chat_id)[:1]|upper }}</span>
+    <a class="grow" href="/chats/{{ c.id }}">
+      <span class="name">{{ c.chat_name or c.chat_id }}</span>
+      <span class="small muted">{{ c.platform|platform }} · {{ 'nhóm' if c.chat_type == 'group' else 'riêng' }}{% if c.last_seen_at %} · {{ c.last_seen_at|ago }}{% endif %}</span>
+      {% if view == 'watched' %}<span class="small muted">mảng {{ c.default_domain_tag }}</span>{% endif %}
+    </a>
+    <div class="row-actions">
+      {% if view == 'new' %}
+        {{ move(c, 'ignore', 'Bỏ qua', 'btn-dismiss', 'left') }}{{ move(c, 'follow', 'Theo dõi', 'primary', 'right') }}
+      {% elif view == 'ignored' %}
+        {{ move(c, 'restore', 'Đưa về Mới', '') }}{{ move(c, 'follow', 'Theo dõi', 'primary') }}
+      {% else %}
+        {{ toggle(c, 'extract_enabled', 'Trích việc') }}{{ toggle(c, 'urgent_alert', 'Báo khẩn') }}{{ toggle(c, 'mcp_visible', 'Ra MCP') }}
+      {% endif %}
+    </div>
+  </div>
+  {% if view == 'new' %}</div>{% endif %}
+  {% endfor %}
+  <div class="empty{{ ' hidden' if chats }}" data-empty>
+    <span class="big">{{ '✓' if view == 'new' else '∅' }}</span>
+    {% if view == 'new' %}Không còn chat mới cần phân loại.{% elif q or platform or ctype %}Không có chat khớp bộ lọc.{% else %}Chưa có chat nào ở đây.{% endif %}
+  </div>
+</div>
+
+{% if chats %}
+<div class="bulkbar" data-bulkbar>
+  <button type="button" class="btn sm" data-pick-all>Chọn tất cả</button>
+  <span class="grow small"><b data-pick-count>0</b> đã chọn</span>
+  {% if view == 'new' %}
+    <button class="btn sm btn-dismiss" name="action" value="ignore" form="bulk">Bỏ qua</button>
+    <button class="btn sm primary" name="action" value="follow" form="bulk">Theo dõi</button>
+  {% elif view == 'ignored' %}
+    <button class="btn sm" name="action" value="restore" form="bulk">Đưa về Mới</button>
+    <button class="btn sm primary" name="action" value="follow" form="bulk">Theo dõi</button>
+  {% else %}
+    <button class="btn sm btn-dismiss" name="action" value="unfollow" form="bulk">Ngừng theo dõi</button>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

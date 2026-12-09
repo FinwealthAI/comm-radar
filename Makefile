@@ -15,7 +15,7 @@ test-js:
 	cd connectors/zalo && npm test --silent
 
 lint:
-	connectors/.venv/bin/python -m pyflakes core/comm_radar core/tests connectors/pycommon connectors/telegram deploy/stage_data.py deploy/check_readonly.py
+	connectors/.venv/bin/python -m pyflakes core/comm_radar core/tests connectors/pycommon connectors/telegram connectors/gmail deploy/stage_data.py deploy/check_readonly.py
 	for f in deploy/*.sh; do bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null; then shellcheck -x deploy/*.sh; else echo "(bỏ qua shellcheck: chưa cài)"; fi
 
@@ -31,8 +31,8 @@ build: check
 	docker compose build
 
 up: build
-	mkdir -p data/core data/telegram data/whatsapp data/zalo
-	chmod 700 data data/core data/telegram data/whatsapp data/zalo
+	mkdir -p data/core data/telegram data/whatsapp data/zalo data/gmail data/gmail2
+	chmod 700 data data/core data/telegram data/whatsapp data/zalo data/gmail data/gmail2
 	docker compose up -d
 	docker compose ps
 

@@ -69,7 +69,7 @@ shm="${BACKUP_STAGING_DIR:-/dev/shm}"  # phải là tmpfs (RAM): phiên đăng n
 { [ -d "$shm" ] && [ -w "$shm" ]; } || die "không ghi được $shm (tmpfs) — không gom bản trần ra đĩa"
 stage="$(mktemp -d -p "$shm" comm-radar-backup.XXXXXX)"
 echo "[2/4] Gom phiên connector + cấu hình…"
-python3 -I "$ROOT/deploy/stage_data.py" "$ROOT/data" "$stage/data" telegram whatsapp zalo
+python3 -I "$ROOT/deploy/stage_data.py" "$ROOT/data" "$stage/data" telegram whatsapp zalo gmail gmail2
 mkdir -p "$stage/env"
 cp -- "$ENV_FILE" "$stage/env/.env"
 if [ -f "$ROOT/config/radar.yaml" ]; then

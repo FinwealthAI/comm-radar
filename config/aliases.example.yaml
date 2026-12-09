@@ -1,0 +1,30 @@
+# Bảng bí danh: chép thành config/aliases.yaml, chmod 600 (file chứa tên thật, đã có trong .gitignore).
+# Dùng chung cho:
+#   - comm-radar: thay tên thật bằng bí danh trong MỌI dữ liệu trả qua MCP;
+#   - central-brain: thay tên thật → bí danh trước khi gửi Gemini, và bí danh → tên thật khi trả lời bạn trên Telegram.
+# Sửa xong có hiệu lực ngay (comm-radar tự nạp lại khi file đổi).
+#
+# Mỗi mục:
+#   alias   bí danh hiện ra ngoài. Nên ngắn, không trùng từ thường (vd KH-A, DN-03, Sếp-D, Boss).
+#   names   mọi cách gọi người/chat đó. Khớp không phân biệt hoa thường, nguyên từ.
+#           Cụm có xưng hô ("Anh Hùng") được thay trọn cụm. Tên MỘT từ ("Hùng") khớp khi viết hoa
+#           hoặc có xưng hô đứng trước ("a hùng"), để không che nhầm từ thường ("uy tín", "lan toả").
+#           Lưu ý: khai "Anh Hùng" thì MỌI chữ "Hùng" viết hoa đều thành KH-A. Quen hai người tên Hùng thì khai
+#           tên đầy đủ cho từng người.
+#   phones  (tuỳ chọn) SĐT của người này → [SĐT KH-A]. SĐT không có trong bảng → [SĐT].
+#   emails  (tuỳ chọn) → [EMAIL KH-A]. Email khác → [EMAIL].
+#
+# Tên của bạn (me.aliases trong radar.yaml) tự thành "TÔI" nếu bảng không khai.
+# Tên LLM trên máy tìm thấy mà bảng chưa có → bí danh tự sinh NG-xxxxx (người) / TC-xxxxx (tổ chức).
+# Xem danh sách: docker compose exec core comm-radar aliases — muốn tên dễ nhớ thì thêm mục mới vào đây.
+entries:
+  - alias: Boss
+    names: ["Tín", "anh Tín", "em Tín"]
+  - alias: KH-A
+    names: ["Anh Hùng", "Nguyễn Văn Hùng"]
+    phones: ["0901 234 567"]
+    emails: ["hung@example.com"]
+  - alias: Sếp-D
+    names: ["Sếp Dũng"]
+  - alias: Nhóm-01
+    names: ["Nhóm KH VIP"]

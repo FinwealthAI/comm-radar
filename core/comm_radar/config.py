@@ -78,8 +78,10 @@ class Settings:
     # bảo mật / mạng
     internal_token: str          # connector -> core
     mcp_read_token: str          # central-brain -> /mcp (chỉ tool đọc)
+    names_token: str             # alias-guard -> /internal/alias-names (NG-xxxxx → tên, chỉ để hiện cho chủ); trống = tắt
     web_user: str
     web_password: str
+    web_session_days: int        # cookie đăng nhập web/PWA sống bao nhiêu ngày (gia hạn trượt mỗi lần dùng)
     http_host: str
     http_port: int
     allowed_hosts: tuple[str, ...]
@@ -100,6 +102,10 @@ class Settings:
     dedup_threshold: float
     shadow_mode: bool
     ignore_chat_ids: tuple[str, ...]
+    # ẩn danh trước khi ra MCP (pseudonym.py)
+    alias_key: str               # HMAC cho bí danh tự sinh (NG-xxxxx) — giữ cố định, đổi là đổi hết bí danh
+    aliases_file: Path           # bảng bí danh do chủ soạn (dùng chung với central-brain)
+    pii_prefetch_days: int       # dò trước tin của N ngày gần nhất để MCP ít gặp "chưa ẩn danh xong"
     # LLM (chỉ máy riêng)
     llm_base_url: str
     llm_model: str
@@ -128,8 +134,10 @@ class Settings:
             config_file=Path(env("RADAR_CONFIG", "config/radar.yaml")),
             internal_token=env("INTERNAL_TOKEN"),
             mcp_read_token=env("MCP_READ_TOKEN"),
+            names_token=env("NAMES_TOKEN"),
             web_user=env("WEB_USER", "admin"),
             web_password=env("WEB_PASSWORD"),
+            web_session_days=env_int("WEB_SESSION_DAYS", 30),
             http_host=env("HTTP_HOST", "127.0.0.1"),
             http_port=env_int("HTTP_PORT", 8710),
             allowed_hosts=env_list("ALLOWED_HOSTS") or ("127.0.0.1:*", "localhost:*"),
@@ -149,6 +157,9 @@ class Settings:
             dedup_threshold=env_float("DEDUP_THRESHOLD", 0.6),
             shadow_mode=env_bool("SHADOW_MODE"),
             ignore_chat_ids=env_list("IGNORE_CHAT_IDS"),
+            alias_key=env("ALIAS_KEY"),
+            aliases_file=Path(env("ALIASES_FILE", "config/aliases.yaml")),
+            pii_prefetch_days=env_int("PII_PREFETCH_DAYS", 3),
             llm_base_url=env("LLM_BASE_URL", "http://127.0.0.1:11434").rstrip("/"),
             llm_model=env("LLM_MODEL", "qwen3:14b"),
             llm_api=env("LLM_API", "ollama").lower(),

@@ -17,6 +17,7 @@ from .db import Database
 from .engine import Engine
 from .llm import LocalLLM
 from .mcp_server import build_mcp, mcp_http_app
+from .pseudonym import Pseudonymizer
 from .pipeline.extractor import Extractor
 from .radar_config import apply_config, load_yaml
 from .web import Web
@@ -33,6 +34,17 @@ def check_secrets(settings: Settings) -> None:
         raise ConfigError("INTERNAL_TOKEN và MCP_READ_TOKEN phải khác nhau")
     if len(settings.web_password) < 12:
         raise ConfigError("WEB_PASSWORD (đăng nhập web UI) phải ≥ 12 ký tự")
+    if not 1 <= settings.web_session_days <= 400:
+        raise ConfigError("WEB_SESSION_DAYS phải trong khoảng 1–400 ngày")
+    if len(settings.alias_key) < MIN_TOKEN_LEN:
+        raise ConfigError(f"ALIAS_KEY phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự — khoá tạo bí danh khi ra MCP")
+    if settings.alias_key in (settings.internal_token, settings.mcp_read_token):
+        raise ConfigError("ALIAS_KEY phải khác INTERNAL_TOKEN và MCP_READ_TOKEN")
+    if settings.names_token:
+        if len(settings.names_token) < MIN_TOKEN_LEN:
+            raise ConfigError(f"NAMES_TOKEN phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống = tắt)")
+        if settings.names_token in (settings.internal_token, settings.mcp_read_token, settings.alias_key):
+            raise ConfigError("NAMES_TOKEN phải khác INTERNAL_TOKEN, MCP_READ_TOKEN và ALIAS_KEY")
 
 
 class _McpAuth:
@@ -82,11 +94,12 @@ def create_app(settings: Settings, *, db: Database | None = None, llm: LocalLLM 
     bot = None
     if settings.bot_token:
         bot = RadarBot(database, settings, bot_client or BotClient(settings.bot_token))
-    engine = Engine(database, settings, Extractor(local_llm, settings.tz), bot)
+    pz = Pseudonymizer(database, key=settings.alias_key, table_path=settings.aliases_file)
+    engine = Engine(database, settings, Extractor(local_llm, settings.tz), bot, pseudonymizer=pz)
     if bot is not None:
         bot.health = engine.health
 
-    mcp = build_mcp(database, settings, engine.health)
+    mcp = build_mcp(database, settings, engine.health, pz)
     mcp_app = _McpAuth(mcp_http_app(mcp, settings), settings.mcp_read_token)
 
     @asynccontextmanager
