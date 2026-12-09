@@ -226,6 +226,27 @@ def test_llm_down_backs_off_and_alerts_once(watched, svc):
     assert watched.scalar("SELECT count(*) FROM outbox WHERE kind = 'alert'") == 2   # + "đã chạy lại"
 
 
+def test_llm_backoff_survives_clock_jumping_back(watched, svc):
+    # boot với RTC nhanh 7 giờ: lỗi LLM lúc đó hẹn thử lại theo giờ sai; NTP chỉnh đồng hồ lùi về giờ đúng
+    ingest(watched, svc, _incoming(text="em gửi anh báo cáo nhé"))
+    seen: list = []
+    engine = _engine(watched, svc, [{"__status": 503}, {"items": []}], seen=seen)
+    real = utcnow() + timedelta(minutes=5)
+    asyncio.run(engine.sweep_once(real + timedelta(hours=7)))
+    assert engine.state.llm_ok is False and len(seen) == 1
+    asyncio.run(engine.sweep_once(real))                                   # mốc lùi cách 7 giờ → bỏ qua, gọi lại
+    assert len(seen) == 2 and engine.state.llm_ok is True
+
+
+def test_still_backing_off():
+    from comm_radar.engine import still_backing_off
+    now = utcnow()
+    assert still_backing_off(now + timedelta(seconds=30), now, 600)
+    assert not still_backing_off(now - timedelta(seconds=1), now, 600)
+    assert not still_backing_off(None, now, 600)
+    assert not still_backing_off(now + timedelta(hours=7), now, 600)        # đồng hồ nhảy lùi
+
+
 def test_pii_scan_runs_only_when_no_chat_is_due(watched, svc):
     from comm_radar.pseudonym import Pseudonymizer
     pz = Pseudonymizer(watched, key=svc.alias_key, table_path=svc.aliases_file)

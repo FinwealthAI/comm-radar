@@ -44,6 +44,14 @@ CONNECTOR_ALERT_TEXT = {
 PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail"}
 
 
+def still_backing_off(until: datetime | None, now: datetime, max_s: int) -> bool:
+    """Còn trong thời gian lùi không. Mốc xa hơn max_s nghĩa là đồng hồ đã nhảy lùi (vd. RTC sai lúc boot rồi NTP
+    chỉnh lại): coi như hết hạn, không thì kẹt tới khi đồng hồ đuổi kịp mốc cũ (09/12/2026 kẹt 7 giờ)."""
+    if until is None or until <= now:
+        return False
+    return (until - now).total_seconds() <= max_s
+
+
 @dataclass
 class EngineState:
     started_at: datetime = field(default_factory=utcnow)
@@ -83,7 +91,7 @@ class Engine:
                 )
                 continue
             backoff = self._chat_backoff.get((chat["platform"], chat["chat_id"]))
-            if backoff and backoff[1] > now:
+            if backoff and still_backing_off(backoff[1], now, CHAT_BACKOFF_MAX_S):
                 continue
             urgent = False
             if chat["urgent_alert"]:
@@ -97,7 +105,7 @@ class Engine:
     async def sweep_once(self, now: datetime | None = None) -> int:
         now = now or utcnow()
         self.state.last_tick_at = now
-        if self.state.llm_backoff_until and self.state.llm_backoff_until > now:
+        if still_backing_off(self.state.llm_backoff_until, now, LLM_BACKOFF_MAX_S):
             return 0
         done = 0
         started = time.monotonic()
