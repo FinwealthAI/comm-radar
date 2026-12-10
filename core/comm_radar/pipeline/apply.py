@@ -10,10 +10,10 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from .. import repo
-from ..config import Settings
+from ..config import EMAIL_PLATFORMS, Settings
 from ..db import Database
 from ..models import URGENCY_ORDER, ExtractedItem, Extraction
-from ..util import iso, jaccard, norm
+from ..util import iso, jaccard, norm, utcnow
 from .context import Block
 
 NoticeKind = Literal["new", "updated", "likely_done", "follow_up"]
@@ -129,17 +129,34 @@ def _is_urgent(ctx: _Ctx, urgency: str, contact: dict[str, Any] | None) -> bool:
 
 def _find_duplicate(ctx: _Ctx, title: str, contact: dict[str, Any] | None) -> dict[str, Any] | None:
     person_ids = set(repo.same_person_contact_ids(ctx.db, contact["id"])) if contact else set()
+    email = ctx.chat["platform"] in EMAIL_PLATFORMS
     best, best_score = None, 0.0
     for task in ctx.open_by_id.values():
-        same_scope = (task["platform"] == ctx.chat["platform"] and task["chat_id"] == ctx.chat["chat_id"]) or (
-            task.get("requester_contact_id") in person_ids
-        )
+        same_person = task.get("requester_contact_id") in person_ids
+        same_scope = (task["platform"] == ctx.chat["platform"] and task["chat_id"] == ctx.chat["chat_id"]) or same_person
         if not same_scope:
             continue
         score = jaccard(title, task["title"])
-        if score > best_score:
+        need = ctx.settings.email_dedup_threshold if email and same_person else ctx.settings.dedup_threshold
+        if score >= need and score > best_score:
             best, best_score = task, score
-    return best if best_score >= ctx.settings.dedup_threshold else None
+    return best
+
+
+def _find_repeat(ctx: _Ctx, title: str, contact: dict[str, Any] | None, deadline: str | None) -> dict[str, Any] | None:
+    """Email: cùng người gửi nhắc lại việc vừa xong/bỏ (vd Vietnix gửi lại cảnh báo mật khẩu) → việc cũ đó.
+    Hạn mới muộn hơn hạn cũ = kỳ mới (phí tháng sau…) → không coi là nhắc lại."""
+    if ctx.chat["platform"] not in EMAIL_PLATFORMS or contact is None or ctx.settings.email_repeat_days <= 0:
+        return None
+    since = utcnow() - timedelta(days=ctx.settings.email_repeat_days)
+    best, best_score = None, 0.0
+    for task in repo.recent_closed_tasks(ctx.db, repo.same_person_contact_ids(ctx.db, contact["id"]), since=since):
+        if deadline and task["deadline_at"] and deadline[:10] > task["deadline_at"][:10]:
+            continue
+        score = jaccard(title, task["title"])
+        if score >= ctx.settings.email_dedup_threshold and score > best_score:
+            best, best_score = dict(task), score
+    return best
 
 
 def done_report_note(ctx: _Ctx, item: ExtractedItem, quote_row: dict[str, Any] | None) -> str:
@@ -276,6 +293,14 @@ def apply_extraction(db: Database, settings: Settings, *, chat: dict[str, Any], 
             if _merge(ctx, duplicate, item, deadline, msg_ids, "merged").notable:
                 notices.append(Notice(duplicate["id"], "updated", urgent=_is_urgent(ctx, duplicate["urgency"], contact),
                                       note=item.exact_quote))
+            continue
+
+        repeat = _find_repeat(ctx, title, contact, deadline)
+        if repeat is not None:
+            # không mở lại, không báo: chỉ ghi mail mới vào lịch sử việc cũ để còn tra được
+            old_ids = json.loads(repeat.get("source_message_ids") or "[]")
+            repo.update_task(db, repeat["id"], {"source_message_ids": sorted(set(old_ids) | set(msg_ids))},
+                             event="repeated", note=item.exact_quote[:300])
             continue
 
         task_id = repo.create_task(db, {

@@ -76,7 +76,8 @@ def action_groups(status: str, small: bool = False) -> tuple[list[str], list[str
     return buttons, reasons
 EVENT_LABEL = {"created": "Tạo", "accepted": "Nhận", "started": "Bắt đầu làm", "dismissed": "Bỏ", "done": "Xong",
                "reopened": "Mở lại", "snoozed": "Hoãn", "likely_done": "Có vẻ đã xong", "edited": "Sửa",
-               "updated": "Cập nhật", "merged": "Gộp tin mới", "follow_up": "Bị nhắc lại", "reminded": "Đã nhắc"}
+               "updated": "Cập nhật", "merged": "Gộp tin mới", "follow_up": "Bị nhắc lại",
+               "repeated": "Mail nhắc lại (không tạo việc mới)", "reminded": "Đã nhắc"}
 MAX_FAILS, FAIL_WINDOW_S = 10, 300
 SESSION_COOKIE = "radar_session"
 # tài nguyên không chứa dữ liệu: cho tải không cần đăng nhập (manifest/icon/sw được trình duyệt tải không kèm auth;

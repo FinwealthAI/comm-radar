@@ -338,6 +338,18 @@ def open_tasks_for_prompt(db: Database, platform: str, chat_id: str, contact_ids
     )
 
 
+def recent_closed_tasks(db: Database, contact_ids: list[int], *, since: datetime, limit: int = 50) -> list[Row]:
+    """Việc đã xong/bỏ gần đây của cùng người yêu cầu — để mail nhắc lại không sinh việc mới."""
+    if not contact_ids:
+        return []
+    return db.all(
+        f"""SELECT * FROM tasks WHERE status IN ('done', 'dismissed')
+            AND requester_contact_id IN ({', '.join('?' for _ in contact_ids)}) AND updated_at >= ?
+            ORDER BY updated_at DESC LIMIT ?""",
+        (*contact_ids, iso(since), limit),
+    )
+
+
 TASK_FIELDS = {
     "deadline_alerted_at", "status", "title", "deadline_at", "urgency", "confidence", "exact_quote", "domain_tag", "source_message_ids",
     "remind_at", "bot_message_id", "requester_name", "requester_contact_id", "assignee_uncertain",

@@ -526,3 +526,39 @@ def test_likely_done_records_who_reported(watched, settings):
                                               exact_quote="Anh nhận được báo cáo rồi nhé")]}])
     note = json.loads(repo.task_events(watched, task["id"])[-1]["note"])
     assert note["me"] is False and note["by"] == "Anh Hùng"
+
+
+def test_email_repeat_of_closed_task_is_not_a_new_task(db, settings):
+    """Vietnix gửi lại cảnh báo mật khẩu sau khi việc đã xong: không tạo việc mới, chỉ ghi vào lịch sử việc cũ."""
+    from comm_radar.actions import apply_task_action
+    from comm_radar.radar_config import apply_config
+    apply_config(db, {"chats": [{"platform": "gmail", "chat_id": "gmail:primary", "name": "Gmail"}]})
+    chat = repo.get_chat(db, "gmail", "gmail:primary")
+    now = utcnow()
+
+    def mail(mid, text, sender="no-reply@vietnix.vn"):
+        ingest(db, settings, _incoming(platform="gmail", chat_id="gmail:primary", chat_name="Gmail", chat_type="dm",
+                                       message_id=mid, sender_id=sender, sender_name=sender, text=text,
+                                       timestamp=now - timedelta(minutes=10 - int(mid))))
+
+    def run(title, quote, **kw):
+        item = _item(title=title, exact_quote=quote, deadline=None, domain_tag="personal", **kw)
+        llm = fake_llm(settings, [{"items": [item]}])
+        return asyncio.run(process_chat(db, settings, Extractor(llm, TZ), chat))
+
+    mail("1", "[Email: Thông báo mật khẩu VPS đã hết hạn]\n\nMật khẩu VPS 203.0.113.10 đã hết hạn.")
+    first = run("Đổi mật khẩu VPS Vietnix 203.0.113.10 đã hết hạn", "Mật khẩu VPS 203.0.113.10 đã hết hạn.")
+    tid = first.notices[0].task_id
+    assert apply_task_action(db, tid, "done_already", source="web")[0]
+
+    mail("2", "[Email: Cảnh báo bảo mật tài khoản]\n\nMật khẩu dịch vụ VPS của Quý khách đã hết hạn.")
+    res = run("Đặt lại mật khẩu VPS Vietnix đã hết hạn", "Mật khẩu dịch vụ VPS của Quý khách đã hết hạn.")
+    assert res.notices == [] and db.scalar("SELECT COUNT(*) FROM tasks") == 1
+    task = repo.get_task(db, tid)
+    assert task["status"] == "done" and len(json.loads(task["source_message_ids"])) == 2
+    assert [e["kind"] for e in repo.task_events(db, tid)][-1] == "repeated"
+
+    # người gửi khác, việc khác → vẫn tạo việc mới
+    mail("3", "[Email: Gia hạn tên miền]\n\nTên miền sắp hết hạn, vui lòng gia hạn.", sender="billing@other.vn")
+    res = run("Gia hạn tên miền sắp hết hạn", "Tên miền sắp hết hạn, vui lòng gia hạn.")
+    assert len(res.notices) == 1 and res.notices[0].kind == "new"

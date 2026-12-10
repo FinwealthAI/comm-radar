@@ -103,6 +103,8 @@ class Settings:
     max_attempts: int
     max_per_minute: int
     dedup_threshold: float
+    email_dedup_threshold: float  # email cùng người gửi: tiêu đề LLM đặt mỗi lần một kiểu → ngưỡng thấp hơn
+    email_repeat_days: int        # mail nhắc lại việc đã xong/bỏ trong ngần này ngày → không tạo việc mới
     shadow_mode: bool
     ignore_chat_ids: tuple[str, ...]
     # ẩn danh trước khi ra MCP (pseudonym.py)
@@ -161,6 +163,8 @@ class Settings:
             max_attempts=env_int("MAX_ATTEMPTS", 3),
             max_per_minute=env_int("MAX_PER_MINUTE", 30),
             dedup_threshold=env_float("DEDUP_THRESHOLD", 0.6),
+            email_dedup_threshold=env_float("EMAIL_DEDUP_THRESHOLD", 0.45),
+            email_repeat_days=max(0, env_int("EMAIL_REPEAT_DAYS", 7)),
             shadow_mode=env_bool("SHADOW_MODE"),
             ignore_chat_ids=env_list("IGNORE_CHAT_IDS"),
             alias_key=env("ALIAS_KEY"),
