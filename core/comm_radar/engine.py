@@ -16,7 +16,7 @@ from typing import Any
 
 from . import repo
 from .bot import RadarBot
-from .config import Settings
+from .config import Settings, batch_limit
 from .db import Database
 from .llm import LLMUnavailable
 from .pipeline.debounce import has_urgent_signal, is_due
@@ -41,7 +41,7 @@ CONNECTOR_ALERT_TEXT = {
     "stale": "mất nhịp tim (connector có thể đã dừng)",
     "stopped": "đã dừng",
 }
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty", "viber": "Viber"}
 
 
 def still_backing_off(until: datetime | None, now: datetime, max_s: int) -> bool:
@@ -96,7 +96,8 @@ class Engine:
             urgent = False
             if chat["urgent_alert"]:
                 texts = [f"{m['text'] or ''} {m.get('caption') or ''}" for m in
-                         repo.pending_messages(self.db, chat["platform"], chat["chat_id"], self.settings.max_batch)]
+                         repo.pending_messages(self.db, chat["platform"], chat["chat_id"],
+                                               batch_limit(self.settings, chat["platform"]))]
                 urgent = has_urgent_signal(texts)
             if is_due(group, chat, now, self.settings, urgent_signal=urgent):
                 due.append(((not urgent, -(chat["priority_weight"] or 0), group["first_received"]), chat))

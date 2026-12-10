@@ -15,7 +15,7 @@
 <div class="chips" role="tablist">
   <a class="chip{{ ' on' if status == 'active' }}" href="{{ qs('active', domain) }}">Đang mở</a>
   {% for key, label in statuses.items() %}
-  <a class="chip{{ ' on' if status == key }}" href="{{ qs(key, domain) }}">{{ label|capitalize }}{% if key == 'candidate' and counts.review %} <span class="n">{{ counts.review }}</span>{% endif %}</a>
+  <a class="chip{{ ' on' if status == key }}" href="{{ qs(key, domain) }}">{{ label|capitalize }}</a>
   {% endfor %}
   <a class="chip{{ ' on' if status == 'all' }}" href="{{ qs('all', domain) }}">Tất cả</a>
 </div>

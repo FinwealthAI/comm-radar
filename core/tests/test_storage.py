@@ -111,7 +111,7 @@ def test_apply_config_seed_then_overwrite(db: Database):
     assert repo.get_chat(db, "telegram", "-100")["enabled"] == 1
     assert me_profile(db).aliases == ["Tín", "em Tín"]
     with pytest.raises(RadarConfigError):
-        apply_config(db, {"chats": [{"platform": "viber", "chat_id": "x"}]})
+        apply_config(db, {"chats": [{"platform": "signal", "chat_id": "x"}]})
 
 
 def test_sqlcipher_encrypts_and_snapshot(tmp_path):

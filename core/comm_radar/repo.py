@@ -341,6 +341,7 @@ def open_tasks_for_prompt(db: Database, platform: str, chat_id: str, contact_ids
 TASK_FIELDS = {
     "deadline_alerted_at", "status", "title", "deadline_at", "urgency", "confidence", "exact_quote", "domain_tag", "source_message_ids",
     "remind_at", "bot_message_id", "requester_name", "requester_contact_id", "assignee_uncertain",
+    "feedback", "feedback_at", "extraction_id",
 }
 TASK_CREATE_FIELDS = TASK_FIELDS | {"kind", "platform", "chat_id", "chat_name"}
 
@@ -430,6 +431,18 @@ def due_reminders(db: Database, now: datetime) -> list[Row]:
     return db.all(
         f"SELECT * FROM tasks WHERE remind_at IS NOT NULL AND remind_at <= ? AND status IN ({statuses})", (iso(now),)
     )
+
+
+def done_reports(db: Database, task_ids: list[int]) -> dict[int, Row]:
+    """Sự kiện 'likely_done' mới nhất của từng việc (ai báo xong, câu nào) — cho web."""
+    if not task_ids:
+        return {}
+    rows = db.all(
+        f"""SELECT task_id, at, note FROM task_events WHERE kind = 'likely_done'
+            AND task_id IN ({', '.join('?' for _ in task_ids)}) ORDER BY at""",
+        tuple(task_ids),
+    )
+    return {r["task_id"]: r for r in rows}  # sau đè trước → giữ cái mới nhất
 
 
 def task_events(db: Database, task_id: int) -> list[Row]:

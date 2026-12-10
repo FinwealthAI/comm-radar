@@ -17,7 +17,8 @@ from comm_radar.models import IncomingMessage
 from comm_radar.pipeline.apply import parse_deadline
 from comm_radar.pipeline.context import Block, render
 from comm_radar.pipeline.debounce import has_urgent_signal, is_due
-from comm_radar.pipeline.extractor import Extractor, calendar_text, parse_extraction
+from comm_radar.pipeline.extractor import EMAIL_RULES, Extractor, build_prompt, calendar_text, parse_extraction
+from comm_radar.radar_config import MeProfile
 from comm_radar.pipeline.privacy import REDACTED, mask_secrets
 from comm_radar.pipeline.process import process_chat
 from comm_radar.util import iso, utcnow
@@ -145,6 +146,41 @@ def _row(i, text, *, me=False, sent=None, **kw):
             "sent_at": iso(sent), "edited_at": None, **kw}
 
 
+def test_email_batches_are_small_and_without_context(db, settings):
+    from comm_radar.config import batch_limit, context_limit
+    from comm_radar.pipeline.process import build_block
+    from comm_radar.radar_config import apply_config
+    apply_config(db, {"chats": [{"platform": "gmail", "chat_id": "gmail:primary", "name": "Gmail"}]})
+    base = datetime(2026, 12, 3, 1, 0, tzinfo=UTC)
+    for i in range(5):
+        assert ingest(db, settings, _incoming(platform="gmail", chat_id="gmail:primary", chat_name="Gmail",
+                                              message_id=str(i), sender_id=f"s{i}@x.vn", text=f"[Email: thư {i}] nội dung",
+                                              timestamp=base + timedelta(minutes=i))) == "stored"
+    assert batch_limit(settings, "gmail") == settings.email_batch == 2
+    assert batch_limit(settings, "telegram") == settings.max_batch
+    assert context_limit(settings, "work_mail") == 0
+    chat = repo.get_chat(db, "gmail", "gmail:primary")
+    block = build_block(db, settings, chat)
+    assert [m["message_id"] for m in block.messages] == ["0", "1"]
+    db.execute("UPDATE messages SET state = 'processed' WHERE message_id IN ('0', '1')")
+    block = build_block(db, settings, chat)
+    assert [m["message_id"] for m in block.messages] == ["2", "3"] and block.context == []
+    now = base + timedelta(minutes=10)
+    group = {"n": 2, "first_received": iso(now - timedelta(seconds=5)), "last_received": iso(now - timedelta(seconds=5))}
+    assert is_due(group, {"platform": "gmail", "debounce_seconds": None, "urgent_alert": 0}, now, settings, urgent_signal=False)
+    assert not is_due(group, {"platform": "telegram", "debounce_seconds": None, "urgent_alert": 0}, now, settings,
+                      urgent_signal=False)
+
+
+def test_quote_match_ignores_punctuation_and_image_placeholders():
+    from comm_radar.pipeline.apply import _quote_is_real
+    block = Block(messages=[_row(1, "[Email: Cảnh báo bảo mật]\n\n[image: Google]\nMới đăng nhập trên Windows\n"
+                                    "If you don\u2019t recognize this activity, review your devices.")], context=[])
+    assert _quote_is_real("[Email: Cảnh báo bảo mật] Mới đăng nhập trên Windows", block)
+    assert _quote_is_real("If you don't recognize this activity", block)
+    assert not _quote_is_real("Vui lòng đổi mật khẩu ngay", block)
+
+
 def test_render_block():
     block = Block(
         messages=[_row(1, "em gửi anh sao kê"), _row(2, "dạ", me=True, reply_to_id="1"),
@@ -155,6 +191,20 @@ def test_render_block():
     assert "Anh Hùng: chào em" in ctx
     assert "#2 [09:02] TÔI (trả lời #1): dạ" in new
     assert "[File: bao_cao.pdf] (chú thích: đây)" in new
+
+
+@pytest.mark.parametrize(("platform", "chat_type", "has_rules", "kind"), [
+    ("gmail", "group", True, "hộp thư email"),
+    ("work_mail", "group", True, "hộp thư email"),
+    ("telegram", "group", False, "nhóm"),
+    ("zalo", "dm", False, "chat riêng"),
+])
+def test_build_prompt_email_rules_only_for_mail(platform, chat_type, has_rules, kind):
+    block = Block(messages=[_row(1, "[Email: Mật khẩu VPS đã hết hạn] Kính gửi Quý khách")], context=[])
+    chat = {"platform": platform, "chat_id": "c", "chat_name": "Hộp thư", "chat_type": chat_type}
+    system, user = build_prompt(block=block, chat=chat, me=MeProfile(), contacts=[], open_tasks=[], tz=TZ)
+    assert (EMAIL_RULES in system) is has_rules
+    assert f"({kind})" in user
 
 
 def test_render_reply_to_context_message():
@@ -247,6 +297,8 @@ def test_process_creates_task_and_marks_processed(watched, settings):
     assert len(result.notices) == 1 and result.notices[0].kind == "new" and result.notices[0].urgent
     task = repo.get_task(watched, result.notices[0].task_id)
     assert task["status"] == "candidate" and task["requester_name"] == "Anh Hùng" and task["domain_tag"] == "thp"
+    ext = watched.one("SELECT * FROM extractions WHERE id = ?", (task["extraction_id"],))
+    assert ext is not None and ext["chat_id"] == "-100"            # việc trỏ về lượt trích sinh ra nó
     assert repo.queue_stats(watched)["pending"] == 0
     prompt = seen[0]["messages"][1]["content"]
     assert '"Tín", "em Tín"' in seen[0]["messages"][0]["content"] and "#2 [" in prompt and "(VIP)" in prompt
@@ -457,3 +509,20 @@ def test_schema_requires_commitment():
     item = extraction_json_schema()["properties"]["items"]["items"]
     assert "commitment" in item["required"] and set(item["properties"]["commitment"]["enum"]) == {
         "confirmed", "proposal", "done_in_chat", "vague"}
+
+
+def test_likely_done_records_who_reported(watched, settings):
+    _feed(watched, settings, "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé")
+    _run(watched, settings, [{"items": [_item()]}])
+    task = repo.list_tasks(watched)[0]
+    _feed(watched, settings, "Dạ em gửi anh báo cáo rồi ạ", start=2, me=True)
+    _run(watched, settings, [{"items": [_item(action="likely_completed", matched_task_id=task["id"], quote_ref=1,
+                                              exact_quote="Dạ em gửi anh báo cáo rồi ạ")]}])
+    note = json.loads(repo.task_events(watched, task["id"])[-1]["note"])
+    assert note["me"] is True and note["quote"] == "Dạ em gửi anh báo cáo rồi ạ" and note["chat"] == "Nhóm VIP"
+    repo.update_task(watched, task["id"], {"status": "open"})
+    _feed(watched, settings, "Anh nhận được báo cáo rồi nhé", start=3)
+    _run(watched, settings, [{"items": [_item(action="likely_completed", matched_task_id=task["id"], quote_ref=1,
+                                              exact_quote="Anh nhận được báo cáo rồi nhé")]}])
+    note = json.loads(repo.task_events(watched, task["id"])[-1]["note"])
+    assert note["me"] is False and note["by"] == "Anh Hùng"

@@ -36,7 +36,8 @@ from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
 from . import repo
-from .actions import ACTIONS, STATUS_LABEL, apply_task_action
+from . import feedback as fb
+from .actions import ACTIONS, DISMISS_REASONS, FEEDBACK, STATUS_LABEL, apply_task_action, visible_actions
 from .config import Settings
 from .db import Database
 from .radar_config import DOMAIN_TAGS
@@ -45,16 +46,37 @@ from .util import iso, norm, parse_iso, utcnow
 HERE = Path(__file__).parent
 URGENCIES = ("critical", "high", "medium", "low")
 URGENCY_LABEL = {"critical": "Rất gấp", "high": "Gấp", "medium": "Thường", "low": "Thấp"}
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty", "viber": "Viber"}
 ACTION_LABEL = {"accept": "Nhận", "start": "Đang làm", "dismiss": "Bỏ", "done": "Xong", "reopen": "Mở lại",
-                "snooze": "Hoãn 2h"}
+                "snooze": "Hoãn 2h", "done_already": "Làm rồi", "dismiss_wrong": "Trích sai",
+                "dismiss_not_mine": "Không phải của tôi", "dismiss_dup": "Trùng việc khác",
+                "dismiss_noise": "Không cần theo dõi"}
 LABELS = {"correct": "Đúng", "partial": "Đúng một phần", "wrong": "Sai (trích nhầm)", "missed": "Bỏ sót việc"}
 CONNECTOR_STATE_LABEL = {"connected": "đã kết nối", "starting": "đang khởi động", "reconnecting": "đang nối lại",
                          "circuit_open": "ngắt tạm", "qr_required": "cần quét QR", "error": "lỗi", "stopped": "đã dừng",
                          "stale": "mất nhịp tim"}
 # nút trên thẻ danh sách (điện thoại hẹp): hai việc hay làm nhất theo trạng thái; đủ nút ở trang chi tiết
-CARD_ACTIONS = {"candidate": ("dismiss", "accept"), "open": ("snooze", "done"), "in_progress": ("snooze", "done"),
+CARD_ACTIONS = {"candidate": ("done_already", "accept"), "open": ("snooze", "done"), "in_progress": ("snooze", "done"),
                 "likely_done": ("reopen", "done"), "done": ("reopen",), "dismissed": ("reopen",)}
+# nhãn nút riêng cho việc "có vẻ đã xong": xác nhận hay bác bỏ
+STATUS_ACTION_LABEL = {("likely_done", "done"): "Đúng, xong rồi", ("likely_done", "reopen"): "Chưa xong"}
+# thẻ danh sách: lý do bỏ gom vào menu "Bỏ…" (vuốt trái mở menu) cho việc chưa xong
+CARD_DISMISS_MENU = ("candidate", "open", "in_progress")
+
+
+def action_groups(status: str, small: bool = False) -> tuple[list[str], list[str]]:
+    """(nút thường, lý do bỏ) cho một trạng thái; small = thẻ hẹp trong danh sách."""
+    names = visible_actions(status)
+    buttons = [n for n in names if n not in DISMISS_REASONS]
+    reasons = [n for n in names if n in DISMISS_REASONS]
+    if small:
+        only = CARD_ACTIONS.get(status, ())
+        buttons = [n for n in only if n in buttons]
+        reasons = reasons if status in CARD_DISMISS_MENU else []
+    return buttons, reasons
+EVENT_LABEL = {"created": "Tạo", "accepted": "Nhận", "started": "Bắt đầu làm", "dismissed": "Bỏ", "done": "Xong",
+               "reopened": "Mở lại", "snoozed": "Hoãn", "likely_done": "Có vẻ đã xong", "edited": "Sửa",
+               "updated": "Cập nhật", "merged": "Gộp tin mới", "follow_up": "Bị nhắc lại", "reminded": "Đã nhắc"}
 MAX_FAILS, FAIL_WINDOW_S = 10, 300
 SESSION_COOKIE = "radar_session"
 # tài nguyên không chứa dữ liệu: cho tải không cần đăng nhập (manifest/icon/sw được trình duyệt tải không kèm auth;
@@ -300,9 +322,13 @@ class Web:
         env.filters["platform"] = lambda p: PLATFORM_LABEL.get(p, p)
         env.filters["cstate"] = lambda s: CONNECTOR_STATE_LABEL.get(s, s)
         env.filters["ago"] = self.ago
+        env.filters["event_label"] = lambda k: EVENT_LABEL.get(k, k)
+        env.filters["event_note"] = self.event_note
         env.globals.update(csrf=self.csrf, urgencies=URGENCIES, domains=sorted(DOMAIN_TAGS), labels=LABELS,
                            statuses=STATUS_LABEL, urgency_label=URGENCY_LABEL, actions=ACTIONS,
-                           action_label=ACTION_LABEL, card_actions=CARD_ACTIONS)
+                           action_label=ACTION_LABEL, card_actions=CARD_ACTIONS,
+                           status_action_label=STATUS_ACTION_LABEL, action_groups=action_groups,
+                           feedback_label=FEEDBACK)
 
     # ------------------------------------------------------------------ tiện ích
     def local(self, value: str | None, fmt: str = "%d/%m %H:%M") -> str:
@@ -328,9 +354,39 @@ class Web:
             return local.strftime("hôm qua %H:%M")
         return local.strftime("%d/%m %H:%M")
 
+    @staticmethod
+    def parse_done_report(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Sự kiện likely_done → {who, me, at, where, quote}. Ghi chú cũ (chỉ có câu trích) vẫn hiển thị được."""
+        if row is None:
+            return None
+        try:
+            data = json.loads(row["note"] or "")
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            return {"who": "", "me": False, "at": row["at"], "where": "", "quote": row["note"] or ""}
+        where = f"{PLATFORM_LABEL.get(data.get('platform'), data.get('platform') or '')} › {data.get('chat') or ''}"
+        return {"who": "Bạn" if data.get("me") else str(data.get("by") or ""), "me": bool(data.get("me")),
+                "at": data.get("at") or row["at"], "where": where.strip(" ›"), "quote": str(data.get("quote") or "")}
+
+    def event_note(self, event: dict[str, Any]) -> str:
+        if event["kind"] == "likely_done":
+            rep = self.parse_done_report(event)
+            if rep:
+                who = f"{rep['who']} báo xong" if rep["who"] else "Có người báo xong"
+                return f"{who}{' trên ' + rep['where'] if rep['where'] else ''}: “{rep['quote']}”"
+        return event["note"] or ""
+
+    def attach_done_reports(self, tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        ids = [t["id"] for t in tasks if t["status"] in ("likely_done", "done")]
+        reports = repo.done_reports(self.db, ids)
+        for t in tasks:
+            t["done_report"] = self.parse_done_report(reports.get(t["id"]))
+        return tasks
+
     def counts(self) -> dict[str, int]:
-        """Số hiện trên thanh tab: việc chờ duyệt, lượt chưa gán nhãn, connector có vấn đề."""
-        review = self.db.scalar("SELECT COUNT(*) FROM tasks WHERE status = 'candidate'") or 0
+        """Số hiện trên thanh tab: việc chờ duyệt (+ có vẻ đã xong), lượt chưa gán nhãn, connector có vấn đề."""
+        review = self.db.scalar("SELECT COUNT(*) FROM tasks WHERE status IN ('candidate', 'likely_done')") or 0
         unlabeled = self.db.scalar("SELECT COUNT(*) FROM extractions WHERE label IS NULL AND error IS NULL") or 0
         try:
             issues = sum(1 for c in self.health().get("connectors", []) if c.get("state") != "connected")
@@ -392,12 +448,14 @@ class Web:
             rows = [t for t in rows if all(
                 w in norm(f"{t['title'] or ''} {t['requester_name'] or ''} {t['chat_name'] or ''}") for w in words)]
         here = "/tasks" + (f"?{request.url.query}" if request.url.query else "")
+        self.attach_done_reports(rows)
         return self.render(request, "tasks.html", tasks=rows, status=status, domain=domain or "", q=q, here=here,
                            nav="tasks")
 
     async def review(self, request: Request) -> Response:
         """Màn hình chính trên điện thoại: việc chờ duyệt + việc sắp đến hạn."""
         candidates = repo.list_tasks(self.db, statuses=("candidate",), limit=200)
+        done_check = self.attach_done_reports(repo.list_tasks(self.db, statuses=("likely_done",), limit=100))
         due_soon = [t for t in repo.list_tasks(self.db, statuses=("open", "in_progress"),
                                                due_before=utcnow() + timedelta(hours=24), limit=20)]
         warnings = []
@@ -411,8 +469,8 @@ class Web:
                 warnings.append("LLM không gọi được")
         except Exception:  # noqa: BLE001
             pass
-        return self.render(request, "review.html", tasks=candidates, due_soon=due_soon, health_warnings=warnings,
-                           nav="review")
+        return self.render(request, "review.html", tasks=candidates, done_check=done_check, due_soon=due_soon,
+                           health_warnings=warnings, nav="review")
 
     async def more(self, request: Request) -> Response:
         return self.render(request, "more.html", nav="more")
@@ -424,6 +482,7 @@ class Web:
         ids = json.loads(task["source_message_ids"] or "[]")
         sources = sorted(repo.messages_by_ids(self.db, task["platform"], task["chat_id"], ids), key=lambda m: m["sent_at"])
         deadline_value = self.local(task["deadline_at"], "%Y-%m-%dT%H:%M") if task["deadline_at"] else ""
+        self.attach_done_reports([task])
         return self.render(request, "task.html", task=task, events=repo.task_events(self.db, task["id"]),
                            sources=sources, deadline_value=deadline_value, autoreload=False,
                            nav="review" if task["status"] == "candidate" else "tasks")
@@ -667,6 +726,23 @@ class Web:
         return Response(body, media_type="application/x-ndjson",
                         headers={"content-disposition": 'attachment; filename="comm-radar-labeled.jsonl"'})
 
+    # ------------------------------------------------------------------ phản hồi khi duyệt
+    def _days(self, request: Request) -> int:
+        try:
+            return max(1, min(365, int(request.query_params.get("days", "30"))))
+        except ValueError:
+            return 30
+
+    async def feedback(self, request: Request) -> Response:
+        return self.render(request, "feedback.html", s=fb.summary(self.db, self._days(request)), nav="more",
+                           autoreload=False)
+
+    async def feedback_export(self, request: Request) -> Response:
+        days = self._days(request)
+        text, _n = fb.eval_cases(self.db, self.settings.tz, days)
+        return Response(text, media_type="application/x-yaml; charset=utf-8",
+                        headers={"content-disposition": f'attachment; filename="comm-radar-feedback-{days}d.yaml"'})
+
     # ------------------------------------------------------------------ đăng nhập
     def _login_page(self, request: Request, nxt: str, error: str = "", status_code: int = 200) -> Response:
         return self.templates.TemplateResponse(request, "login.html", {
@@ -738,6 +814,8 @@ class Web:
             Route("/extractions", self.extractions),
             Route("/extractions/{extraction_id:int}/label", self.extraction_label, methods=["POST"]),
             Route("/extractions/export.jsonl", self.extractions_export),
+            Route("/feedback", self.feedback),
+            Route("/feedback/eval-cases.yaml", self.feedback_export),
             Mount("/static", StaticFiles(directory=str(HERE / "static")), name="static"),
         ]
         return WebGuard(Starlette(routes=routes), self.auth)

@@ -160,6 +160,14 @@ main { padding: 8px 12px 0; max-width: 760px; margin: 0 auto; }
 .btn.primary, .btn-accept, .btn-done { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .btn-done { background: var(--ok); border-color: var(--ok); color: #fff; }
 .btn-dismiss { color: var(--bad); }
+.actions { flex-wrap: wrap; }
+.dismiss-menu { flex: 1; display: flex; flex-direction: column; }
+.dismiss-menu > summary { list-style: none; }
+.dismiss-menu > summary::-webkit-details-marker { display: none; }
+.dismiss-menu[open] { flex-basis: 100%; }
+.dismiss-menu[open] > summary { opacity: .6; }
+.dismiss-menu .reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 0; }
+.dismiss-menu .reasons .btn { white-space: normal; text-align: center; }
 .btn-snooze, .btn-start, .btn-reopen { color: var(--fg); }
 .btn.block { width: 100%; }
 .btn.sm { min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
@@ -292,7 +300,7 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22r
 .pick { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
 .avatar { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; color: #fff; font-weight: 700; background: var(--low); }
 .avatar.p-zalo { background: #0068ff; } .avatar.p-telegram { background: #2aabee; }
-.avatar.p-whatsapp { background: #25d366; } .avatar.p-gmail { background: #ea4335; } .avatar.p-work_mail { background: #0a64ad; }
+.avatar.p-whatsapp { background: #25d366; } .avatar.p-gmail { background: #ea4335; } .avatar.p-work_mail { background: #0a64ad; } .avatar.p-viber { background: #7360f2; }
 .row-actions { display: flex; gap: 6px; flex: none; }
 .row-actions form { display: flex; margin: 0; }
 .tg { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -317,3 +325,19 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22r
 main.login { max-width: 400px; padding-top: max(24px, env(safe-area-inset-top)); }
 main.login .empty { padding: 32px 24px 16px; }
 main.login .empty img { border-radius: 16px; }
+
+/* ---------- việc "có vẻ đã xong": ai báo xong ---------- */
+.done-report { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--ok-soft); color: var(--fg); border-left: 3px solid var(--ok); }
+.done-report .dr-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.done-report .dr-icon { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--ok); color: #fff; font-size: 13px; font-weight: 800; }
+.done-report .dr-who { flex: 1; min-width: 0; }
+.done-report .dr-who b { color: var(--ok); }
+.done-report .dr-at { flex: none; font-size: 12px; color: var(--muted); }
+.done-report .dr-quote { margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.done-report .dr-where { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.task.st-likely_done { border-left-color: var(--ok); }
+.btn-done { background: var(--ok); border-color: var(--ok); color: #fff; }
+.banner.ok-banner { background: var(--ok-soft); color: var(--ok); }
+.timeline li.ev-done::before { background: var(--ok); }
+.sticky-actions .dismiss-menu { flex: 1 1 28%; }
+.sticky-actions .dismiss-menu[open] { flex-basis: 100%; }

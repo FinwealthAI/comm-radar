@@ -1,10 +1,21 @@
-{# nút hành động cho một task; cần biến task, next. Bỏ/Nhận gắn data-swipe để vuốt trái/phải. #}
-{% set only = card_actions.get(task.status, ()) if small|default(false) else () %}
-{% for name in (only or actions.keys()) if task.status in actions[name][0] %}
-<form method="post" action="/tasks/{{ task.id }}/action" data-ajax{% if name == 'accept' %} data-swipe="right"{% elif name == 'dismiss' %} data-swipe="left"{% endif %}>
+{# nút hành động cho một task; cần biến task, next. Vuốt phải = Nhận; vuốt trái mở menu lý do bỏ. #}
+{% set sm = ' sm' if small|default(false) else '' %}
+{% set groups = action_groups(task.status, small|default(false)) %}
+{% for name in groups[0] %}
+<form method="post" action="/tasks/{{ task.id }}/action" data-ajax{% if name == 'accept' %} data-swipe="right"{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="action" value="{{ name }}">
   <input type="hidden" name="next" value="{{ next }}">
-  <button class="btn btn-{{ name }}{{ ' sm' if small|default(false) }}">{{ action_label[name] }}</button>
+  <button class="btn btn-{{ name }}{{ sm }}">{{ status_action_label.get((task.status, name), action_label[name]) }}</button>
 </form>
 {% endfor %}
+{% if groups[1] %}
+<details class="dismiss-menu" data-swipe="left">
+  <summary class="btn btn-dismiss{{ sm }}">Bỏ…</summary>
+  <form method="post" action="/tasks/{{ task.id }}/action" data-ajax class="reasons">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    {% for name in groups[1] %}<button class="btn btn-dismiss sm" name="action" value="{{ name }}">{{ action_label[name] }}</button>{% endfor %}
+  </form>
+</details>
+{% endif %}

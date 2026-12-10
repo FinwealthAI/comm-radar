@@ -85,7 +85,7 @@ def test_internal_api(watched, svc):
         r = client.post("/internal/messages", json=body, headers=auth)
         assert r.status_code == 200 and r.json()["outcomes"] == {"stored": 1}
         assert client.post("/internal/messages", json=body, headers=auth).json()["outcomes"] == {"duplicate": 1}
-        bad = {"messages": [{**body["messages"][0], "platform": "viber", "text": "mật khẩu bí mật"}]}
+        bad = {"messages": [{**body["messages"][0], "platform": "signal", "text": "mật khẩu bí mật"}]}
         r = client.post("/internal/messages", json=bad, headers=auth)
         assert r.status_code == 422 and "mật khẩu" not in r.text
         big = b'{"messages": [' + b" " * (5 * 1024 * 1024) + b"]}"

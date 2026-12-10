@@ -14,7 +14,7 @@ import yaml
 from . import repo
 from .db import Database
 
-PLATFORMS = {"telegram", "whatsapp", "zalo", "gmail", "work_mail"}
+PLATFORMS = {"telegram", "whatsapp", "zalo", "gmail", "work_mail", "viber"}
 DOMAIN_TAGS = {"thp", "finwealth", "private_finance", "health", "personal", "other"}
 
 

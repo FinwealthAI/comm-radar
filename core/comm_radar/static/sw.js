@@ -1,5 +1,5 @@
 // comm-radar service worker: chỉ lưu đệm vỏ app (CSS/JS/icon/trang offline). KHÔNG lưu trang có dữ liệu việc/tin nhắn.
-const CACHE = "comm-radar-v2";
+const CACHE = "comm-radar-v3";
 const SHELL = ["/static/style.css", "/static/app.js", "/static/offline.html", "/static/icons/icon-192.png",
   "/static/icons/favicon-32.png"];
 

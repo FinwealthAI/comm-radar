@@ -1,0 +1,11 @@
+{# ai đã báo xong việc; cần task.done_report #}
+{% set rep = task.done_report %}
+<div class="done-report{{ ' me' if rep.me }}">
+  <div class="dr-head">
+    <span class="dr-icon" aria-hidden="true">✓</span>
+    <span class="dr-who">{% if rep.who %}<b>{{ rep.who }}</b> báo đã xong{% else %}<b>Có người</b> báo đã xong{% endif %}</span>
+    <time class="dr-at">{{ rep.at|ago }}</time>
+  </div>
+  {% if rep.quote %}<div class="dr-quote">“{{ rep.quote }}”</div>{% endif %}
+  {% if rep.where %}<div class="dr-where">{{ rep.where }}</div>{% endif %}
+</div>

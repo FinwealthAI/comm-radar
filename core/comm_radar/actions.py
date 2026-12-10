@@ -24,11 +24,58 @@ ACTIVE = ("candidate", "open", "in_progress", "likely_done")
 ACTIONS: dict[str, tuple[tuple[str, ...], str | None, str, str]] = {
     "accept": (("candidate",), "open", "accepted", "Đã nhận việc"),
     "start": (("candidate", "open"), "in_progress", "started", "Đã chuyển sang đang làm"),
-    "dismiss": (ACTIVE, "dismissed", "dismissed", "Đã bỏ"),
     "done": (ACTIVE, "done", "done", "Đã đánh dấu xong"),
-    "reopen": (("likely_done", "done", "dismissed"), "open", "reopened", "Đã mở lại"),
+    "done_already": (("candidate",), "done", "done", "Đã ghi: việc đúng, làm rồi"),
     "snooze": (ACTIVE, None, "snoozed", "Sẽ nhắc lại sau 2 giờ"),
+    "reopen": (("likely_done", "done", "dismissed"), "open", "reopened", "Đã mở lại"),
+    "dismiss_wrong": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: trích sai"),
+    "dismiss_not_mine": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: không phải việc của bạn"),
+    "dismiss_dup": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: trùng việc khác"),
+    "dismiss_noise": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: không cần theo dõi"),
+    "dismiss": (ACTIVE, "dismissed", "dismissed", "Đã bỏ"),  # cũ (nút Telegram đã gửi trước đây, API): không rõ lý do
 }
+DISMISS_REASONS = ("dismiss_wrong", "dismiss_not_mine", "dismiss_dup", "dismiss_noise")
+
+# Phản hồi về CHẤT LƯỢNG TRÍCH VIỆC, lưu ở tasks.feedback để thống kê và xuất ca eval (không tự đổi prompt).
+# Đúng = accepted, done_already; sai = wrong, not_mine, duplicate; not_needed = việc thật nhưng loại TÔI không muốn theo dõi.
+FEEDBACK = {
+    "accepted": "Nhận việc",
+    "done_already": "Đúng, đã làm rồi",
+    "wrong": "Trích sai (không phải việc)",
+    "not_mine": "Không phải việc của tôi",
+    "duplicate": "Trùng việc khác",
+    "not_needed": "Không cần theo dõi",
+    "dismissed": "Bỏ (không rõ lý do)",
+}
+FEEDBACK_GOOD = ("accepted", "done_already")
+ACTION_FEEDBACK = {"accept": "accepted", "done_already": "done_already", "dismiss_wrong": "wrong",
+                   "dismiss_not_mine": "not_mine", "dismiss_dup": "duplicate", "dismiss_noise": "not_needed",
+                   "dismiss": "dismissed"}
+
+
+def feedback_for(action: str, task: dict[str, Any]) -> str | None:
+    """Phản hồi cần ghi cho hành động này, None = giữ nguyên.
+
+    - Lần duyệt đầu (việc đang 'chờ duyệt'): Nhận/Đang làm/Xong đều nghĩa là trích đúng.
+    - Bỏ có lý do: luôn ghi (kể cả việc đã nhận rồi mới phát hiện trùng/sai — lý do sau rõ hơn).
+    - Bỏ cũ không lý do không đè lên lý do đã có.
+    """
+    if action in ("start", "done") and task["status"] == "candidate":
+        return "accepted" if action == "start" else "done_already"
+    fb = ACTION_FEEDBACK.get(action)
+    if fb == "dismissed" and task.get("feedback"):
+        return None
+    return fb
+
+
+def visible_actions(status: str) -> list[str]:
+    """Nút hiện cho người dùng theo trạng thái (bot + web). 'dismiss' cũ và 'done' khi chờ duyệt được ẩn."""
+    out = []
+    for name, (allowed, *_rest) in ACTIONS.items():
+        if status not in allowed or name == "dismiss" or (name == "done" and status == "candidate"):
+            continue
+        out.append(name)
+    return out
 
 
 def apply_task_action(db: Database, task_id: int, action: str, *, source: str) -> tuple[bool, str, dict[str, Any] | None]:
@@ -48,5 +95,14 @@ def apply_task_action(db: Database, task_id: int, action: str, *, source: str) -
         fields["remind_at"] = iso(utcnow() + SNOOZE)
     elif new_status in ("done", "dismissed"):
         fields["remind_at"] = None
-    repo.update_task(db, task_id, fields, event=event, note=source)
+    note = source
+    if action == "reopen" and task.get("feedback") not in (None, *FEEDBACK_GOOD):
+        fields["feedback"] = None  # mở lại việc đã bỏ = bấm nhầm, lý do bỏ không còn đúng
+        fields["feedback_at"] = None
+    fb = feedback_for(action, task)
+    if fb:
+        fields["feedback"] = fb
+        fields["feedback_at"] = iso(utcnow())
+        note = f"{source} · {FEEDBACK[fb]}"
+    repo.update_task(db, task_id, fields, event=event, note=note)
     return True, toast, repo.get_task(db, task_id)

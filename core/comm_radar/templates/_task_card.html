@@ -1,17 +1,19 @@
 {# thẻ một việc; cần task, next, remove_on (trạng thái khiến thẻ rời danh sách), swipe (bool) #}
 {% set due = task.deadline_at %}
-{% if swipe %}<div class="swipe-wrap"><div class="swipe-bg" aria-hidden="true"><span class="r">✓ Nhận</span><span class="l">Bỏ ✕</span></div>{% endif %}
-<article class="card task u-{{ task.urgency }}{{ ' swipe' if swipe }}" data-card data-remove-on="{{ remove_on }}"{% if task.status == 'candidate' %} data-badge="review"{% endif %}>
+{% if swipe %}<div class="swipe-wrap"><div class="swipe-bg" aria-hidden="true"><span class="r">✓ Nhận</span><span class="l">Lý do bỏ…</span></div>{% endif %}
+<article class="card task u-{{ task.urgency }} st-{{ task.status }}{{ ' swipe' if swipe }}" data-card data-remove-on="{{ remove_on }}"{% if task.status in ('candidate', 'likely_done') %} data-badge="review"{% endif %}>
   <a class="task-link" href="/tasks/{{ task.id }}">
     <div class="task-head">
       <span class="pill u-{{ task.urgency }}">{{ task.urgency|urgency }}</span>
-      {% if show_status|default(false) %}<span class="pill{{ ' accent' if task.status == 'candidate' }}">{{ task.status|status }}</span>{% endif %}
+      {% if task.status == 'likely_done' %}<span class="pill ok">✓ có vẻ đã xong</span>
+      {% elif show_status|default(false) %}<span class="pill{{ ' accent' if task.status == 'candidate' }}{{ ' ok' if task.status == 'done' }}">{{ task.status|status }}</span>{% endif %}
       {% if task.kind == 'self_commitment' %}<span class="pill">tự hứa</span>{% endif %}
       {% if task.assignee_uncertain %}<span class="pill warn">chưa chắc giao bạn</span>{% endif %}
       {% if task.confidence < 0.6 %}<span class="pill warn">tin cậy {{ (task.confidence * 100)|round|int }}%</span>{% endif %}
     </div>
     <div class="task-title">{{ task.title }}</div>
     {% if task.exact_quote and show_quote|default(true) %}<div class="quote">“{{ task.exact_quote }}”</div>{% endif %}
+    {% if task.status in ('likely_done', 'done') and task.done_report %}{% include "_done_report.html" %}{% endif %}
     <div class="meta">
       <span><svg class="ico sm"><use href="#i-user"/></svg>{{ task.requester_name or '—' }}</span>
       <span>{{ task.platform|platform }} › {{ task.chat_name or task.chat_id }}</span>

@@ -59,11 +59,20 @@ def _urgency_max(a: str, b: str) -> str:
 def _quote_is_real(quote: str, block: Block) -> bool:
     if not quote:
         return False
-    q = norm(quote)
+    q = _quote_key(quote)
     if len(q) < 4:
         return False
-    corpus = " ".join(norm(f"{m['text'] or ''} {m.get('caption') or ''}") for m in block.messages)
+    corpus = " ".join(_quote_key(f"{m['text'] or ''} {m.get('caption') or ''}") for m in block.messages)
     return q in corpus
+
+
+_IMAGE_PLACEHOLDER = re.compile(r"\[image:[^\]]*\]", re.I)
+_QUOTE_WORD = re.compile(r"[0-9a-z]+")
+
+
+def _quote_key(text: str) -> str:
+    """So khớp câu trích theo chuỗi từ: bỏ dấu câu (nháy cong/thẳng, …) và chỗ ảnh "[image: …]" trong email."""
+    return " ".join(_QUOTE_WORD.findall(norm(_IMAGE_PLACEHOLDER.sub(" ", text))))
 
 
 @dataclass
@@ -133,6 +142,21 @@ def _find_duplicate(ctx: _Ctx, title: str, contact: dict[str, Any] | None) -> di
     return best if best_score >= ctx.settings.dedup_threshold else None
 
 
+def done_report_note(ctx: _Ctx, item: ExtractedItem, quote_row: dict[str, Any] | None) -> str:
+    """Ghi chú sự kiện 'likely_done' dạng JSON: ai báo xong, lúc nào, ở chat nào, câu nguyên văn (cho web hiển thị)."""
+    by, me, at = "", False, None
+    if quote_row is not None:
+        me = bool(quote_row["is_from_me"])
+        if not me:
+            contact = ctx.contacts_by_sender.get(quote_row["sender_id"])
+            by = (contact or {}).get("display_name") or quote_row["sender_name"] or quote_row["sender_id"] or ""
+        at = quote_row["sent_at"]
+    return json.dumps({
+        "by": by[:100], "me": me, "at": at or iso(ctx.block.anchor_time), "platform": ctx.chat["platform"],
+        "chat": (ctx.chat.get("chat_name") or ctx.chat["chat_id"])[:100], "quote": item.exact_quote[:300],
+    }, ensure_ascii=False)
+
+
 @dataclass
 class _MergeResult:
     deadline_changed: bool
@@ -189,7 +213,7 @@ def apply_extraction(db: Database, settings: Settings, *, chat: dict[str, Any], 
         deadline = parse_deadline(item.deadline, anchor, ctx.tz)
         if not _quote_is_real(item.exact_quote, block):
             # LLM bỏ trống / diễn đạt lại / bịa câu trích → hạ độ tin cậy, dùng nguyên văn tin gốc (chữ hoặc chú thích)
-            item.confidence = max(0.0, item.confidence - 0.2)
+            item.confidence = max(0.0, round(item.confidence - 0.2, 3))  # 0.6-0.2 không được rơi xuống 0.3999…
             src = quote_row or rows[0]
             item.exact_quote = (src["text"] or src.get("caption") or "")[:600]
             if item.confidence < settings.min_confidence:
@@ -211,7 +235,7 @@ def apply_extraction(db: Database, settings: Settings, *, chat: dict[str, Any], 
             assert matched is not None
             if matched["status"] in ("candidate", "open", "in_progress"):
                 repo.update_task(db, matched["id"], {"status": "likely_done"}, event="likely_done",
-                                 note=item.exact_quote[:300])
+                                 note=done_report_note(ctx, item, quote_row))
                 matched["status"] = "likely_done"
                 notices.append(Notice(matched["id"], "likely_done", urgent=False, note=item.exact_quote))
             continue

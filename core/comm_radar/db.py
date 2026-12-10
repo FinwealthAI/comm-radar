@@ -188,6 +188,18 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE watched_chats ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;
     """,
+    # 5: phản hồi khi duyệt (nhận / trích sai / không phải của tôi / làm rồi / trùng / không cần) + lần trích sinh ra việc.
+    # Chỉ để thống kê và xuất ca eval, không tự đổi prompt. Việc 'dismissed' cũ coi là bỏ không rõ lý do.
+    """
+    ALTER TABLE tasks ADD COLUMN feedback TEXT;
+    ALTER TABLE tasks ADD COLUMN feedback_at TEXT;
+    ALTER TABLE tasks ADD COLUMN extraction_id INTEGER REFERENCES extractions(id) ON DELETE SET NULL;
+    UPDATE tasks SET feedback = 'dismissed', feedback_at = updated_at WHERE status = 'dismissed';
+    UPDATE tasks SET feedback = 'accepted', feedback_at = updated_at
+     WHERE status IN ('open', 'in_progress', 'likely_done', 'done')
+       AND EXISTS (SELECT 1 FROM task_events e WHERE e.task_id = tasks.id AND e.kind IN ('accepted', 'started', 'done'));
+    CREATE INDEX ix_tasks_feedback ON tasks (feedback, feedback_at);
+    """,
 ]
 
 

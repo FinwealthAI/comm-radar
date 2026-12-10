@@ -41,7 +41,7 @@ KIND_HEADER = {
     "reminder": "🔔 Nhắc việc",
     "deadline": "⌛ Sắp đến hạn",
 }
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty", "viber": "Viber"}
 WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 
 class BotAPIError(RuntimeError):
@@ -143,9 +143,12 @@ def keyboard(task: dict[str, Any]) -> dict[str, Any]:
         return {"text": label, "callback_data": f"t:{tid}:{action}"}
 
     if status == "candidate":
-        rows = [[btn("✅ Nhận", "accept"), btn("❌ Bỏ", "dismiss")], [btn("⏰ 2 giờ", "snooze"), btn("✔️ Xong", "done")]]
+        rows = [[btn("✅ Nhận", "accept"), btn("✔️ Làm rồi", "done_already"), btn("⏰ 2 giờ", "snooze")],
+                [btn("❌ Trích sai", "dismiss_wrong"), btn("👤 Không phải của tôi", "dismiss_not_mine")],
+                [btn("♊ Trùng", "dismiss_dup"), btn("🔕 Không cần theo dõi", "dismiss_noise")]]
     elif status in ("open", "in_progress"):
-        rows = [[btn("✔️ Xong", "done"), btn("⏰ 2 giờ", "snooze")], [btn("❌ Bỏ", "dismiss")]]
+        rows = [[btn("✔️ Xong", "done"), btn("⏰ 2 giờ", "snooze")],
+                [btn("❌ Trích sai", "dismiss_wrong"), btn("♊ Trùng", "dismiss_dup"), btn("🔕 Không cần", "dismiss_noise")]]
     elif status == "likely_done":
         rows = [[btn("✔️ Đúng, xong rồi", "done"), btn("↩️ Chưa xong", "reopen")]]
     else:

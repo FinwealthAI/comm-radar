@@ -9,7 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 from .. import repo
-from ..config import Settings
+from ..config import Settings, batch_limit, context_limit
 from ..db import Database
 from ..llm import LLMError, LLMUnavailable
 from ..radar_config import me_profile
@@ -32,10 +32,11 @@ class ProcessResult:
 
 
 def build_block(db: Database, settings: Settings, chat: dict[str, Any]) -> Block | None:
-    pending = repo.pending_messages(db, chat["platform"], chat["chat_id"], settings.max_batch)
+    pending = repo.pending_messages(db, chat["platform"], chat["chat_id"], batch_limit(settings, chat["platform"]))
     if not pending:
         return None
-    context = repo.context_before(db, chat["platform"], chat["chat_id"], pending[0]["sent_at"], settings.context_messages)
+    context = repo.context_before(db, chat["platform"], chat["chat_id"], pending[0]["sent_at"],
+                                 context_limit(settings, chat["platform"]))
     known = {m["message_id"] for m in pending + context}
     missing = sorted({m["reply_to_id"] for m in pending + context if m.get("reply_to_id")} - known)
     targets = {m["message_id"]: m for m in repo.messages_by_ids(db, chat["platform"], chat["chat_id"], missing)}
@@ -128,6 +129,10 @@ def _apply(db: Database, settings: Settings, chat: dict[str, Any], block: Block,
         for n in notices:  # cùng giao dịch: có task thì chắc chắn có thông báo chờ gửi
             repo.enqueue(db, n.kind, task_id=n.task_id, urgent=n.urgent, note=n.note)
         repo.set_message_state(db, row_ids, "processed")
-        repo.record_extraction(db, _extraction_row(chat, block, model, prompt_text=run.prompt_text,
-                                                   output_json=output, **stats))
+        extraction_id = repo.record_extraction(db, _extraction_row(chat, block, model, prompt_text=run.prompt_text,
+                                                                   output_json=output, **stats))
+        new_ids = sorted({n.task_id for n in notices if n.kind == "new"})
+        if new_ids:  # việc nào sinh từ lần trích nào → báo cáo phản hồi xem lại được prompt/đầu ra
+            db.execute(f"UPDATE tasks SET extraction_id = ? WHERE id IN ({', '.join('?' for _ in new_ids)})",
+                       (extraction_id, *new_ids))
     return ProcessResult(notices=notices, processed=len(row_ids))

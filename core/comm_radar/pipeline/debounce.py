@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 from typing import Any
 
-from ..config import Settings
+from ..config import Settings, batch_limit
 from ..util import norm, parse_iso
 
 # chỉ dùng để XẢ SỚM ở chat bật urgent_alert — không bao giờ dùng để loại tin
@@ -24,7 +24,7 @@ def is_due(group: dict[str, Any], chat: dict[str, Any], now: datetime, settings:
         return False
     quiet = (now - last).total_seconds()
     debounce = chat["debounce_seconds"] if chat.get("debounce_seconds") is not None else settings.default_debounce_s
-    if group["n"] >= settings.max_batch:
+    if group["n"] >= batch_limit(settings, chat.get("platform") or ""):
         return True
     if (now - first).total_seconds() >= settings.max_wait_s:
         return True

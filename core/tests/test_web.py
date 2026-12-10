@@ -214,6 +214,25 @@ def test_extractions_label_and_export(web):
     assert len(lines) == 1 and json.loads(lines[0])["label"] == "missed"
 
 
+def test_dismiss_reasons_and_feedback_page(web):
+    client, db = web
+    tid = repo.create_task(db, {"title": "Kiểm tra giao dịch", "platform": "telegram", "chat_id": "-100",
+                                "chat_name": "Nhóm VIP", "requester_name": "Anh Hùng"})
+    page = client.get("/review", auth=AUTH).text
+    assert 'value="dismiss_wrong"' in page and 'data-swipe="left"' in page and 'value="done_already"' in page
+    token = _csrf(client, "/review")
+    r = client.post(f"/tasks/{tid}/action", auth=AUTH, headers={**ORIGIN, "accept": "application/json",
+                                                                "x-requested-with": "fetch"},
+                    data={"csrf": token, "action": "dismiss_not_mine", "next": "/review"})
+    assert r.json()["ok"] and r.json()["status"] == "dismissed"
+    assert repo.get_task(db, tid)["feedback"] == "not_mine"
+    page = client.get("/feedback", auth=AUTH).text
+    assert "Không phải việc của tôi" in page and "Kiểm tra giao dịch" in page
+    r = client.get("/feedback/eval-cases.yaml?days=7", auth=AUTH)
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    assert "phản hồi: Không phải việc của tôi" in client.get(f"/tasks/{tid}", auth=AUTH).text
+
+
 def test_review_fixes(web):
     client, db = web
     assert client.head("/tasks").content == b""                                   # HEAD chưa đăng nhập: không body
@@ -306,3 +325,21 @@ def test_chat_triage(web):
                        follow_redirects=False).status_code == 303
     assert client.get(f"/chats/{ids['Trường Photo']}", auth=AUTH).status_code == 200
     assert client.get("/chats/99999", auth=AUTH).status_code == 404
+
+
+def test_likely_done_shows_who_reported(web):
+    client, db = web
+    tid = repo.create_task(db, {"title": "Gửi sao kê cổ tức", "platform": "zalo", "chat_id": "g1", "chat_name": "Nhóm A",
+                                "status": "open"})
+    repo.update_task(db, tid, {"status": "likely_done"}, event="likely_done", note=json.dumps(
+        {"by": "Chị Lan", "me": False, "at": iso(utcnow()), "platform": "zalo", "chat": "Nhóm A",
+         "quote": "Chị nhận được sao kê rồi nha"}, ensure_ascii=False))
+    old = repo.create_task(db, {"title": "Việc cũ", "platform": "zalo", "chat_id": "g1", "status": "open"})
+    repo.update_task(db, old, {"status": "likely_done"}, event="likely_done", note="em gửi rồi ạ")   # ghi chú kiểu cũ
+    page = client.get("/review", auth=AUTH).text
+    assert "Có vẻ đã xong" in page and "<b>Chị Lan</b> báo đã xong" in page and "Chị nhận được sao kê rồi nha" in page
+    assert "Đúng, xong rồi" in page and "Chưa xong" in page and "<b>Có người</b> báo đã xong" in page
+    assert 'data-badge="review">2<' in page
+    detail = client.get(f"/tasks/{tid}", auth=AUTH).text
+    assert "Chị Lan báo xong trên Zalo › Nhóm A" in detail and "Có vẻ đã xong" in detail and '"by"' not in detail
+    assert "Chị Lan" in client.get("/tasks?status=likely_done", auth=AUTH).text

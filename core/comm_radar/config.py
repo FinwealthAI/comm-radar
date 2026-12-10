@@ -91,6 +91,8 @@ class Settings:
     default_debounce_s: int
     urgent_quiet_s: int
     max_batch: int
+    email_batch: int             # email độc lập, dài: gọi LLM ít thư một lần để model cục bộ không đọc sót
+    email_context: int
     max_wait_s: int
     context_messages: int
     sweep_interval_s: float
@@ -147,6 +149,8 @@ class Settings:
             default_debounce_s=env_int("DEBOUNCE_SECONDS", 120),
             urgent_quiet_s=env_int("URGENT_QUIET_SECONDS", 10),
             max_batch=env_int("MAX_BATCH_MESSAGES", 15),
+            email_batch=max(1, env_int("EMAIL_BATCH_MESSAGES", 2)),
+            email_context=max(0, env_int("EMAIL_CONTEXT_MESSAGES", 0)),
             max_wait_s=env_int("MAX_WAIT_SECONDS", 300),
             context_messages=env_int("CONTEXT_MESSAGES", 8),
             sweep_interval_s=env_float("SWEEP_INTERVAL_SECONDS", 15),
@@ -185,3 +189,15 @@ class Settings:
             )
         if self.bot_token and not self.bot_owner_id.isdigit():
             raise ConfigError("Có RADAR_BOT_TOKEN thì phải có RADAR_BOT_OWNER_ID = user id Telegram (số) của bạn")
+
+
+EMAIL_PLATFORMS = frozenset({"gmail", "work_mail"})
+
+
+def batch_limit(settings: Settings, platform: str) -> int:
+    """Số tin tối đa mỗi lần gọi LLM: email gọn hơn chat (mỗi thư một việc riêng, nội dung dài)."""
+    return settings.email_batch if platform in EMAIL_PLATFORMS else settings.max_batch
+
+
+def context_limit(settings: Settings, platform: str) -> int:
+    return settings.email_context if platform in EMAIL_PLATFORMS else settings.context_messages

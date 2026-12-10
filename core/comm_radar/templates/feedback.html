@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Chất lượng trích việc · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Chất lượng trích việc{% endblock %}
+{% block sub %}<div class="sub">Theo phản hồi khi duyệt · {{ s.days }} ngày gần nhất</div>{% endblock %}
+{% macro reasons(c) %}{% for key, label in feedback_label.items() if c.get(key) %}<span class="pill{{ ' ok' if key in ('accepted', 'done_already') else (' warn' if key in ('not_needed', 'dismissed') else ' bad') }}">{{ label }} {{ c[key] }}</span> {% endfor %}{% endmacro %}
+{% macro prec(p) %}{% if p is none %}—{% else %}{{ (p * 100)|round|int }}%{% endif %}{% endmacro %}
+{% block body %}
+<div class="chips">
+  {% for d in (7, 30, 90) %}<a class="chip{{ ' on' if s.days == d }}" href="/feedback?days={{ d }}">{{ d }} ngày</a>{% endfor %}
+</div>
+
+<div class="stats">
+  <div class="stat"><b>{{ prec(s.precision) }}</b><span>trích đúng (precision)</span></div>
+  <div class="stat"><b>{{ s.reviewed }}</b><span>việc đã duyệt</span></div>
+  <div class="stat{{ ' bad' if s.bad }}"><b>{{ s.bad }}</b><span>trích sai / không phải / trùng</span></div>
+  <div class="stat"><b>{{ s.noise }}</b><span>không cần theo dõi</span></div>
+</div>
+<p class="small muted">Precision = (Nhận + Làm rồi) ÷ (Nhận + Làm rồi + Trích sai + Không phải của tôi + Trùng). “Không cần theo dõi” là việc thật nhưng loại bạn không muốn nhận — tính riêng.
+{% if s.edited_good %} {{ s.edited_good }} việc đúng đã phải sửa tiêu đề/hạn/độ khẩn.{% endif %}
+{% if s.pending %} Còn {{ s.pending }} việc chờ duyệt.{% endif %}</p>
+{% if s.totals %}<p>{{ reasons(s.totals) }}</p>{% endif %}
+
+<div class="section-title">Theo nguồn (chat / hộp thư)</div>
+<div class="list">
+  {% for r in s.by_chat %}
+  <div class="row"><div class="grow">
+    <b>{{ r.platform|platform }} › {{ r.chat_name or r.chat_id }}</b> <span class="small muted">đúng {{ prec(r.precision) }} · {{ r.total }} việc</span>
+    <div class="small">{{ reasons(r.counts) }}</div>
+  </div></div>
+  {% else %}<div class="row muted">Chưa có phản hồi trong khoảng này.</div>{% endfor %}
+</div>
+
+<div class="section-title">Theo người gửi / người giao</div>
+<div class="list">
+  {% for r in s.by_requester %}
+  <div class="row"><div class="grow">
+    <b>{{ r.requester }}</b> <span class="small muted">đúng {{ prec(r.precision) }} · {{ r.total }} việc</span>
+    <div class="small">{{ reasons(r.counts) }}</div>
+  </div></div>
+  {% else %}<div class="row muted">Chưa có phản hồi.</div>{% endfor %}
+</div>
+
+<div class="section-title">Bị bỏ gần đây <span class="small">xem tin gốc để biết prompt cần sửa gì</span></div>
+<div class="list">
+  {% for t in s.recent_bad %}
+  <a class="row" href="/tasks/{{ t.id }}"><div class="grow">
+    <span class="pill{{ ' warn' if t.feedback == 'not_needed' else ' bad' }}">{{ feedback_label[t.feedback] }}</span> <b>{{ t.title }}</b>
+    <div class="small muted">{{ t.platform|platform }} › {{ t.chat_name }} · {{ t.requester_name or '—' }} · {{ t.feedback_at|local }}{% if t.extraction_id %} · lượt trích #{{ t.extraction_id }}{% endif %}</div>
+    {% if t.exact_quote %}<div class="small">“{{ t.exact_quote[:200] }}”</div>{% endif %}
+  </div><svg class="ico sm chev"><use href="#i-chev"/></svg></a>
+  {% else %}<div class="row muted">Không có việc nào bị bỏ.</div>{% endfor %}
+</div>
+
+<div class="section-title">Tối ưu prompt</div>
+<div class="list">
+  <a class="row" href="/feedback/eval-cases.yaml?days={{ s.days }}"><svg class="ico"><use href="#i-download"/></svg>
+    <div class="grow">Tải ca eval nháp (YAML)<div class="small muted">Việc đúng → phải tạo việc; trích sai / không phải / không cần → không được tạo. Chứa tin thật — giữ kín, không commit.</div></div></a>
+  <a class="row" href="/extractions?unlabeled=1"><svg class="ico"><use href="#i-tag"/></svg>
+    <div class="grow">Gán nhãn “Bỏ sót việc”<div class="small muted">Việc LLM không bắt được không có nút duyệt — đánh dấu ở lượt trích xuất</div></div>
+    <svg class="ico sm chev"><use href="#i-chev"/></svg></a>
+</div>
+{% endblock %}

@@ -126,6 +126,14 @@
       if (!active) return;
       active = false; card.classList.remove("dragging");
       const ratio = dx / width();
+      const menu = ratio < -0.35 && !card.querySelector("form[data-swipe=left]") ? card.querySelector("details[data-swipe=left]") : null;
+      if (menu) {   // vuốt trái: mở menu chọn lý do bỏ (trích sai / không phải của tôi / trùng / không cần)
+        card.style.transform = "";
+        bg.classList.remove("left", "right");
+        menu.open = true;
+        menu.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        return;
+      }
       const form = ratio > 0.35 ? card.querySelector("form[data-swipe=right]") : ratio < -0.35 ? card.querySelector("form[data-swipe=left]") : null;
       if (form) {
         card.style.transform = `translateX(${Math.sign(dx) * width() * 1.2}px)`;

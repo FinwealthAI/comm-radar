@@ -8,14 +8,16 @@
   <div class="card-body">
     <div class="task-head">
       <span class="pill u-{{ task.urgency }}">{{ task.urgency|urgency }}</span>
-      <span class="pill{{ ' accent' if task.status == 'candidate' }}">{{ task.status|status }}</span>
+      <span class="pill{{ ' accent' if task.status == 'candidate' }}{{ ' ok' if task.status in ('likely_done', 'done') }}">{{ task.status|status }}</span>
       <span class="pill">{{ task.domain_tag }}</span>
+      {% if task.feedback %}<span class="pill{{ " ok" if task.feedback in ("accepted", "done_already") else " bad" }}">phản hồi: {{ feedback_label.get(task.feedback, task.feedback) }}</span>{% endif %}
       {% if task.kind == 'self_commitment' %}<span class="pill">tự hứa</span>{% endif %}
       {% if task.assignee_uncertain %}<span class="pill warn">chưa chắc giao bạn</span>{% endif %}
       <span class="pill{{ ' warn' if task.confidence < 0.6 else ' ok' }}">tin cậy {{ (task.confidence * 100)|round|int }}%</span>
     </div>
     <h2 class="task-title">{{ task.title }}</h2>
     {% if task.exact_quote %}<div class="quote full">“{{ task.exact_quote }}”</div>{% endif %}
+    {% if task.status in ('likely_done', 'done') and task.done_report %}{% include "_done_report.html" %}{% endif %}
     <div class="meta">
       <span><svg class="ico sm"><use href="#i-user"/></svg>{{ task.requester_name or '—' }}</span>
       <span>{{ task.platform|platform }} › {{ task.chat_name }}</span>
@@ -26,6 +28,7 @@
   </div>
 </article>
 
+{% if task.status == 'likely_done' %}<p class="banner ok-banner">Hệ thống thấy việc này có vẻ đã xong. Bấm <b>Đúng, xong rồi</b> để đóng, hoặc <b>Chưa xong</b> để mở lại.</p>{% endif %}
 <div class="sticky-actions" data-card>{% set next = '/tasks/' ~ task.id %}{% include "_actions.html" %}</div>
 
 <div class="section-title">Tin nguồn</div>
@@ -60,7 +63,7 @@
 <div class="section-title">Lịch sử</div>
 <div class="card"><div class="card-body">
   <ul class="timeline">
-    {% for e in events %}<li><span class="k">{{ e.kind }}</span>{% if e.note %} · {{ e.note }}{% endif %}<div class="small muted">{{ e.at|local }}</div></li>{% endfor %}
+    {% for e in events %}<li{% if e.kind == 'likely_done' %} class="ev-done"{% endif %}><span class="k">{{ e.kind|event_label }}</span>{% set note = e|event_note %}{% if note %} · {{ note }}{% endif %}<div class="small muted">{{ e.at|local }}</div></li>{% endfor %}
   </ul>
 </div></div>
 {% endif %}

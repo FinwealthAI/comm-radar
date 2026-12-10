@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
+from ..config import EMAIL_PLATFORMS
 from ..llm import LLMError, LLMResult, LocalLLM
 from ..models import Extraction, extraction_json_schema
 from ..radar_config import MeProfile
@@ -16,7 +17,7 @@ from ..util import parse_iso
 from .context import Block, render
 
 WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
-PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty"}
+PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty", "viber": "Viber"}
 
 SYSTEM_PROMPT = """\
 Bạn trích xuất VIỆC CẦN LÀM (cả công việc lẫn đời sống cá nhân, gia đình, bạn bè) từ hội thoại chat tiếng Việt cho MỘT người dùng duy nhất, gọi là "TÔI".
@@ -66,6 +67,25 @@ Quy tắc:
 """
 
 
+# Bổ sung cho hộp thư email: thư thông báo tự động không có "người giao" nhưng vẫn đòi TÔI hành động.
+EMAIL_RULES = """
+RIÊNG VỚI HỘP THƯ EMAIL (nguồn hiện tại là email, không phải nhóm chat):
+- Mỗi #n là MỘT email gửi tới hộp thư của TÔI → coi như chat riêng: việc trong thư mặc định là của TÔI (assignee_is_me="yes").
+- Email THÔNG BÁO TỰ ĐỘNG từ ngân hàng, bảo hiểm, nhà cung cấp dịch vụ, hệ thống không có ai "nhờ" nhưng VẪN là new_task
+  (commitment="confirmed") khi thư đòi TÔI phải hành động, gồm:
+  * mật khẩu / dịch vụ / tên miền / VPS / hợp đồng / thẻ / giấy tờ đã hoặc sắp HẾT HẠN, cần đổi hoặc gia hạn;
+  * cảnh báo bảo mật: đăng nhập lạ, thiết bị mới, yêu cầu đổi mật khẩu, tài khoản bị khoá hoặc tạm ngưng → việc "Kiểm tra…",
+    urgency high, confidence khoảng 0.6 (có thể chính TÔI vừa làm);
+  * phí, hoá đơn, kỳ đóng tiền, phí bảo hiểm ĐẾN HẠN hoặc QUÁ HẠN; thanh toán thất bại;
+  * yêu cầu xác nhận, bổ sung giấy tờ, phản hồi trước một hạn.
+  title nêu rõ đơn vị và việc (vd "Đổi mật khẩu VPS Vietnix đã hết hạn", "Đóng phí bảo hiểm AIA đến hạn");
+  deadline lấy hạn ghi trong thư (nếu có); exact_quote chép nguyên văn câu nêu yêu cầu/hạn hoặc nguyên tiêu đề "[Email: …]";
+  "đã hết hạn", "quá hạn", "khẩn", "ngay" → urgency high.
+- KHÔNG trích từ email: thông báo giao dịch/chuyển tiền thành công, biến động số dư, sao kê, điểm thưởng, xác nhận đã đóng
+  góp/đã thanh toán, báo cáo định kỳ, bản tin, quảng cáo, ưu đãi — trừ khi thư đòi TÔI làm một việc cụ thể.
+"""
+
+
 @dataclass
 class ExtractionRun:
     extraction: Extraction
@@ -99,9 +119,12 @@ def build_prompt(*, block: Block, chat: dict[str, Any], me: MeProfile, contacts:
                  open_tasks: list[dict[str, Any]], tz: ZoneInfo) -> tuple[str, str]:
     aliases = ", ".join(f'"{a}"' for a in me.aliases) or "(chưa khai báo)"
     system = SYSTEM_PROMPT.format(aliases=aliases)
+    is_email = chat.get("platform") in EMAIL_PLATFORMS
+    if is_email:
+        system += EMAIL_RULES
     anchor = block.anchor_time.astimezone(tz)
     context_text, new_text = render(block, tz)
-    chat_kind = "chat riêng" if chat.get("chat_type") == "dm" else "nhóm"
+    chat_kind = "hộp thư email" if is_email else ("chat riêng" if chat.get("chat_type") == "dm" else "nhóm")
     vip_lines = [
         f"- {c['display_name'] or c['sender_id']}" + (" (VIP)" if c["is_vip"] else "") + (f" — {c['role_note']}" if c["role_note"] else "")
         for c in contacts if c["is_vip"] or c["role_note"]
