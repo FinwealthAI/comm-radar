@@ -2,6 +2,9 @@
 # Cài connector Viber: nghe thông báo Viber Desktop trên D-Bus phiên → core. Chạy trên MÁY (systemd --user), không trong
 # Docker, vì thông báo nằm trên session bus của phiên GNOME đang đăng nhập.
 #
+# TẠM NGỪNG từ 10/12/2026: Viber Desktop 24.x trên Linux không gửi thông báo qua D-Bus (tự vẽ ô "Viber: tin mới",
+# không nội dung) → connector không nhận được gì. Đọc connectors/viber/README.md trước khi cài lại.
+#
 #   deploy/viber-setup.sh            tạo venv, file env riêng (600), build lại core (nhận platform viber), bật service
 #   deploy/viber-setup.sh --remove   tắt + gỡ service (giữ data/viber)
 #
