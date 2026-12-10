@@ -39,6 +39,7 @@ class Group:
 GROUPS = [
     Group("telegram", "telegram", PY),
     Group("gmail", "gmail", PY),
+    Group("viber", "viber", PY),
     Group("pycommon", "pycommon", PY),
     Group("whatsapp", "whatsapp", JS),
     Group("zalo", "zalo", JS),
@@ -73,6 +74,15 @@ DENY: list[tuple[str, str, tuple[str, ...]]] = [
      r"['\"]\s*(?:STORE|APPEND|EXPUNGE|COPY|MOVE)\s*['\"]", ("gmail",)),
     ("Gmail IMAP: không được dùng BODY[] hoặc RFC822 không có PEEK (sẽ đánh dấu đã đọc)",
      r"\b(?:BODY\[\]|RFC822)\b", ("gmail",)),
+    # ---------------------------------------------------------------- Viber (nghe thông báo trên D-Bus)
+    ("Viber D-Bus: lời gọi duy nhất được tạo là BecomeMonitor (không gọi Viber/GNOME, không đóng/sửa thông báo)",
+     r"\bnew_(?:method_call|signal|method_return|error)\s*\((?!MONITORING,\s*\"BecomeMonitor\")", ("viber",)),
+    ("Viber D-Bus: không mở kết nối/gửi thô ngoài bus đã giám sát",
+     r"\b(?:send_message|filter|Proxy|DBusRouter|open_dbus_router)\b|\bsubprocess\b|\bos\.system\b", ("viber",)),
+    ("Viber: không đọc file dữ liệu của Viber", r"ViberPC|viber\.db", ("viber",)),
+    ("Python: thư viện mạng trong connector Viber",
+     r"^\s*(?:import|from)\s+(httpx|aiohttp|requests|urllib\d?|http\.client|socket|websockets?|ftplib|smtplib)\b|"
+     r"\b__import__\s*\(|\bimportlib\b", ("viber",)),
     # ---------------------------------------------------------------- WhatsApp (Baileys)
     ("Baileys: gửi/đọc/presence/sửa chat/tải media",
      r"\b(sendMessage|sendReceipts?|readMessages|sendPresenceUpdate|presenceSubscribe|chatModify|relayMessage|"
@@ -96,7 +106,7 @@ DENY: list[tuple[str, str, tuple[str, ...]]] = [
      r"\b(?:axios|undici|got|node-fetch)\b|\bnew\s+WebSocket\s*\(|\bXMLHttpRequest\b", ("whatsapp", "zalo")),
     # ---------------------------------------------------------------- mọi connector
     ("URL cứng ngoài 127.0.0.1 (connector chỉ nói chuyện với core)", r"\b(?:https?|wss?)://(?!127\.0\.0\.1[:/])",
-     ("telegram", "gmail", "pycommon", "whatsapp", "zalo", "jscommon")),
+     ("telegram", "gmail", "viber", "pycommon", "whatsapp", "zalo", "jscommon")),
 ]
 
 REQUIRE = [
@@ -105,12 +115,14 @@ REQUIRE = [
     ("Gmail IMAP đọc bằng BODY.PEEK (không đánh dấu đã đọc)", r"BODY\.PEEK", "gmail"),
     ("Baileys markOnlineOnConnect: false", r"markOnlineOnConnect\s*:\s*false\b", "whatsapp"),
     ("Baileys syncFullHistory: false", r"syncFullHistory\s*:\s*false\b", "whatsapp"),
+    ("Viber chỉ quan sát thụ động: BecomeMonitor", r"\"BecomeMonitor\"", "viber"),
     ("zca-js checkUpdate: false (không gọi registry npm)", r"checkUpdate\s*:\s*false\b", "zalo"),
 ]
 
 ALLOW: list[tuple[str, set[str], tuple[str, ...]]] = [
     ("client", {"connect", "disconnect", "is_user_authorized", "get_me", "qr_login", "sign_in", "start", "on",
                 "catch_up", "run_until_disconnected", "session", "is_connected", "parse_mode"}, ("telegram",)),
+    ("bus", {"send_and_get_reply", "receive", "close"}, ("viber",)),  # send_and_get_reply chỉ cho BecomeMonitor (DENY)
     ("imap", {"login", "select", "response", "uid", "logout", "gmail"}, ("gmail",)),  # "gmail": tên miền imap.gmail.com trong chuỗi, IMAP4_SSL không có .gmail
     ("sock", {"ev", "end", "signalRepository", "groupMetadata", "groupFetchAllParticipating", "user", "authState"},
      ("whatsapp",)),

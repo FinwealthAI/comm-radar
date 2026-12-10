@@ -1,0 +1,18 @@
+[project]
+name = "comm-radar-viber"
+version = "0.1.0"
+description = "Connector Viber (nghe thông báo Viber Desktop trên D-Bus, chỉ đọc) — chạy trên máy, không trong Docker"
+requires-python = ">=3.12"
+dependencies = ["radar-connector", "jeepney>=0.8"]
+
+[project.scripts]
+comm-radar-viber = "viber_connector.main:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["viber_connector*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

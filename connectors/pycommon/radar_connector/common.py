@@ -30,7 +30,7 @@ import httpx
 
 log = logging.getLogger("radar_connector")
 
-PLATFORMS = ("telegram", "whatsapp", "zalo", "gmail")
+PLATFORMS = ("telegram", "whatsapp", "zalo", "gmail", "viber")
 
 
 def _env(name: str, default: str = "") -> str:
