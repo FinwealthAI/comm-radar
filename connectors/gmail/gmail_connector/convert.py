@@ -8,6 +8,7 @@ from __future__ import annotations
 import email
 import email.policy
 import re
+import unicodedata
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
@@ -34,6 +35,9 @@ QUOTE_SPLIT = re.compile(
     r"_{10,}\s*$"
     r")"
 )
+
+
+IMAGE_PLACEHOLDER = re.compile(r"\[image:[^\]\n]{0,200}\]", re.I)
 
 
 class _TextExtractor(HTMLParser):
@@ -86,8 +90,33 @@ def strip_reply_history(text: str) -> str:
             continue
         cleaned.append(line.rstrip())
     out = "\n".join(cleaned)
+    out = IMAGE_PLACEHOLDER.sub("", out)  # bản text/plain của Gmail chèn "[image: Google]" thay cho ảnh
+    out = re.sub(r"[ \t]+\n", "\n", out)
     out = re.sub(r"\n{3,}", "\n\n", out)
     return out.strip()
+
+
+# Thư tự động (noreply/alert…) nhưng cần chủ nhân hành động: bảo mật tài khoản, hết hạn dịch vụ, thanh toán lỗi/quá hạn.
+# So khớp trên tiêu đề đã bỏ dấu + chữ thường (xem _fold). Không áp dụng cho thư có List-Unsubscribe/List-Id (marketing).
+IMPORTANT_SUBJECT = re.compile(
+    r"\b(?:mat khau|password|passcode|bao mat|security|"
+    r"dang nhap (?:moi|la|bat thuong|tu thiet bi)|new sign[- ]?in|sign[- ]?in attempt|suspicious|unusual|"
+    r"het han|sap het han|expire[ds]?|expiring|expiration|gia han|renew(?:al)?|"
+    r"qua han|overdue|past due|payment (?:due|failed|declined)|thanh toan (?:that bai|khong thanh cong)|"
+    r"tam ngung|tam khoa|bi khoa|suspend(?:ed)?|locked|deactivat\w*|"
+    r"action required|can hanh dong|khan|urgent)\b",
+    re.I,
+)
+
+
+def _fold(text: str) -> str:
+    """Chữ thường, bỏ dấu tiếng Việt (đ→d) để so khớp từ khoá."""
+    decomposed = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+def is_important_subject(subject: str) -> bool:
+    return bool(subject and IMPORTANT_SUBJECT.search(_fold(subject)))
 
 
 def _sender_allowed(sender_addr: str, allow_senders: set[str]) -> bool:
@@ -109,6 +138,8 @@ def is_automated_mail(msg: EmailMessage, sender_addr: str, allow_senders: set[st
         return False
     if msg.get("List-Unsubscribe") or msg.get("List-Id"):
         return True
+    if is_important_subject(" ".join(str(msg.get("Subject") or "").split())):
+        return False  # noreply nhưng báo bảo mật/hết hạn/thanh toán lỗi → để LLM xét
     prec = (msg.get("Precedence") or "").strip().lower()
     if prec in ("bulk", "list", "junk", "auto_reply"):
         return True

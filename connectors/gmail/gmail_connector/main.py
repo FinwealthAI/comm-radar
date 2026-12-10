@@ -12,7 +12,8 @@ Biến môi trường:
   GMAIL_APP_PASSWORD   App Password 16 ký tự (Google Account › Security › App passwords)
   GMAIL_POLL_SECONDS   chu kỳ kéo, mặc định 120 (tối thiểu 30)
   GMAIL_LOOKBACK_DAYS  lần đầu chỉ kéo email trong N ngày gần nhất, mặc định 3
-  GMAIL_QUERY          bộ lọc Gmail X-GM-RAW (mặc định: category:primary -category:promotions -category:social -category:forums -category:updates)
+  GMAIL_QUERY          bộ lọc Gmail X-GM-RAW (mặc định: category:primary -category:promotions -category:social -category:forums)
+                       Không loại category:updates: Gmail gắn nhãn Updates cả cho thư đang hiện ở tab Chính (vd thư báo hết hạn dịch vụ)
   GMAIL_ALLOW_SENDERS  danh sách email/domain bỏ qua lọc noreply (phân cách bằng dấu phẩy, tuỳ chọn)
   GMAIL_CHAT_ID        mã chat nội bộ trong comm-radar (mặc định: gmail:primary; đặt khác nếu chạy nhiều tài khoản)
   GMAIL_CHAT_NAME      tên hiển thị trên Web UI (mặc định: Gmail (Hộp thư chính))
@@ -41,7 +42,7 @@ log = logging.getLogger("gmail_connector")
 
 IMAP_HOST = "imap.gmail.com"
 IMAP_PORT = 993
-DEFAULT_QUERY = "category:primary -category:promotions -category:social -category:forums -category:updates"
+DEFAULT_QUERY = "category:primary -category:promotions -category:social -category:forums"
 MAX_FETCH_PER_POLL = 50
 
 

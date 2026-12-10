@@ -161,3 +161,46 @@ def test_gmail_config_custom_chat_identity(monkeypatch):
     cfg = GmailConfig.from_env()
     assert cfg.chat_id == "gmail:work"
     assert cfg.chat_name == "Gmail (Công việc)"
+
+
+@pytest.mark.parametrize("subject", [
+    "[Vietnix] Thông báo mật khẩu dịch vụ VPS đã hết hạn sử dụng",
+    "Cảnh báo bảo mật: đăng nhập mới vào tài khoản",
+    "Your domain is expiring soon",
+    "Action required: payment failed",
+    "KHẨN: tài khoản bị tạm khoá",
+    "Account deactivated",
+])
+def test_important_automated_mail_passes(subject):
+    raw = _make_email(frm="Vietnix <no-reply@vietnix.vn>", subject=subject)
+    out = to_incoming(raw, uid=1, uidvalidity="1", self_email="me@gmail.com")
+    assert out is not None
+    assert subject in out["text"]
+
+
+@pytest.mark.parametrize("kwargs", [
+    # marketing có List-Unsubscribe: từ khoá "hết hạn" không cứu
+    {"frm": "Shop <no-reply@shop.vn>", "subject": "Ưu đãi sắp hết hạn!", "headers": {"List-Unsubscribe": "<https://x>"}},
+    # noreply bình thường vẫn bị lọc
+    {"frm": "Bank <noreply@bank.vn>", "subject": "Thông báo giao dịch thành công"},
+    # không khớp nhầm từ có chứa "khan" (Khánh)
+    {"frm": "Bot <notify@x.vn>", "subject": "Chúc mừng sinh nhật Khánh"},
+])
+def test_unimportant_automated_mail_still_filtered(kwargs):
+    raw = _make_email(**kwargs)
+    assert to_incoming(raw, uid=1, uidvalidity="1", self_email="me@gmail.com") is None
+
+
+def test_default_query_keeps_updates_category():
+    from gmail_connector.main import DEFAULT_QUERY
+    assert "category:primary" in DEFAULT_QUERY
+    assert "-category:updates" not in DEFAULT_QUERY
+
+
+def test_image_placeholders_removed():
+    raw = _make_email(frm="Google <no-reply@accounts.google.com>", subject="Cảnh báo bảo mật",
+                      body="[image: Google]\nMới đăng nhập trên Windows\n\n[image: logo] Chúng tôi phát hiện")
+    out = to_incoming(raw, uid=1, uidvalidity="1", self_email="me@gmail.com")
+    assert out is not None
+    assert "[image:" not in out["text"]
+    assert "Mới đăng nhập trên Windows" in out["text"]
