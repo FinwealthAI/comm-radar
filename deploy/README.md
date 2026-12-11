@@ -1,6 +1,6 @@
-# Triển khai comm-radar trên tinphan-pc
+# Triển khai comm-radar trên máy chủ của bạn
 
-Mọi thứ chạy trên **một máy** (tinphan-pc), bằng Docker Compose:
+Mọi thứ chạy trên **một máy** (máy chủ của bạn), bằng Docker Compose:
 
 | Thành phần | Vai trò |
 |---|---|
@@ -11,7 +11,7 @@ Mọi thứ chạy trên **một máy** (tinphan-pc), bằng Docker Compose:
 Từ thiết bị khác, bạn vào web UI qua **Tailscale**. Không mở cổng nào ra Internet, không dùng VPS, không gọi LLM trên cloud.
 
 ```
-điện thoại/laptop ──Tailscale──▶ tinphan-pc: core :8710 (127.0.0.1 + IP Tailscale)
+điện thoại/laptop ──Tailscale──▶ máy chủ của bạn: core :8710 (127.0.0.1 + IP Tailscale)
                                    ├─ connector ×3 (host network, gọi 127.0.0.1:8710)
                                    └─ Ollama 127.0.0.1:11434
 ```

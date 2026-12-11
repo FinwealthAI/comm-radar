@@ -1,4 +1,4 @@
-"""Chỉ đạo MUA của Ms Phương trong chat (directives.py): người gửi khai báo, lọc thô, LLM giả, kiểm lại kết quả."""
+"""Chỉ đạo MUA của nhà đầu tư riêng trong chat (directives.py): người gửi khai báo, lọc thô, LLM giả, kiểm lại kết quả."""
 from __future__ import annotations
 
 import asyncio
@@ -30,7 +30,7 @@ def _senders(monkeypatch, tmp_path):
 def add(db, mid, text, *, sender=MSP, platform="whatsapp", chat=CHAT, sent=NOW, me=False):
     repo.insert_message(db, {
         "platform": platform, "chat_id": chat, "message_id": mid, "chat_type": "group", "reply_to_id": None,
-        "sender_id": sender, "sender_name": "Phương", "is_from_me": int(me), "text": text,
+        "sender_id": sender, "sender_name": "Lan", "is_from_me": int(me), "text": text,
         "attachment_type": "none", "caption": None, "file_name": None, "forwarded_from": None,
         "sent_at": iso(sent), "received_at": iso(sent), "state": "processed"})
     return db.scalar("SELECT id FROM messages WHERE message_id = ?", (mid,))
@@ -144,3 +144,17 @@ def test_hidden_chat_llm_errors_and_down(db, settings):
     assert asyncio.run(dv.scan_once(db, ok, TZ, NOW)) == 1
     assert dv.list_directives(db, since=NOW - timedelta(hours=24)) == []       # chat ẩn khỏi MCP
     assert len(dv.list_directives(db, since=NOW - timedelta(hours=24), mcp_only=False)) == 1
+
+
+def test_investor_and_portfolio_from_radar_yaml(monkeypatch, tmp_path):
+    """Tên nhà đầu tư và mã kế hoạch là cấu hình riêng (radar.yaml / biến môi trường), không nằm trong code."""
+    monkeypatch.delenv("TRADE_DIRECTIVE_INVESTOR", raising=False)
+    monkeypatch.delenv("TRADE_DIRECTIVE_PORTFOLIO", raising=False)
+    assert dv.investor() == dv.DEFAULT_INVESTOR and dv.portfolio() == dv.DEFAULT_PORTFOLIO
+    cfg = tmp_path / "radar.yaml"
+    cfg.write_text('trade_directive_investor: "Ms Lan"\ntrade_directive_portfolio: "mslan"\n', encoding="utf-8")
+    monkeypatch.setenv("RADAR_CONFIG", str(cfg))
+    assert dv.investor() == "Ms Lan" and dv.portfolio() == "mslan"
+    assert "(Ms Lan)" in dv.system_prompt() and "{investor}" not in dv.system_prompt()
+    monkeypatch.setenv("TRADE_DIRECTIVE_INVESTOR", "Anh Bình")
+    assert dv.investor() == "Anh Bình"

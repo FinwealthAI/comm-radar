@@ -19,6 +19,7 @@ GROUP, DM = "group-1@g.us", "84900000001@s.whatsapp.net"
 @pytest.fixture(autouse=True)
 def _senders(monkeypatch, tmp_path):
     monkeypatch.setenv("MSUP_DIRECTIVE_SENDERS", f"whatsapp:{MSP}")
+    monkeypatch.setenv("TRADE_DIRECTIVE_INVESTOR", "Ms Lan")
     monkeypatch.setenv("RADAR_CONFIG", str(tmp_path / "khong-co.yaml"))
 
 
@@ -31,7 +32,7 @@ def add(db, mid, *, chat=GROUP, sent=NOW, me=False, sender=MSP, text="x", kind="
 
 
 def test_default_contact_is_the_directive_sender(monkeypatch, tmp_path):
-    assert contacts.contacts() == [("Ms Phương", {("whatsapp", MSP)})]
+    assert contacts.contacts() == [("Ms Lan", {("whatsapp", MSP)})]
     cfg = tmp_path / "radar.yaml"
     cfg.write_text('watched_contacts:\n  - name: "Chị A"\n    senders: ["zalo:1", "bad"]\n', encoding="utf-8")
     monkeypatch.setenv("RADAR_CONFIG", str(cfg))
@@ -48,7 +49,7 @@ def test_waiting_and_my_messages_today(db):
     add(db, "o1", sent=NOW - timedelta(minutes=3), sender="other")            # người khác trong nhóm: không tính
     add(db, "d1", chat=DM, kind="dm", sent=NOW - timedelta(hours=30), text="cũ")  # quá 12 giờ: không chờ
     [c] = contacts.activity(db, NOW, TZ, hours=12, mcp_only=False)
-    assert c["name"] == "Ms Phương" and c["my_messages_today"] == 2
+    assert c["name"] == "Ms Lan" and c["my_messages_today"] == 2
     assert c["my_first_today"] == iso(NOW - timedelta(hours=2, minutes=5))
     by_chat = {ch["chat_type"]: ch for ch in c["chats"]}
     assert [w["text"] for w in by_chat["group"]["waiting"]] == ["HPG thì sao", "??"]

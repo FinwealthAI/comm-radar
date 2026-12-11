@@ -223,7 +223,7 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX ix_broker_events_date ON broker_events (effective_date, kind);
     """,
-    # 7: chỉ đạo MUA của nhà đầu tư (Ms Phương) trong chat, LLM cục bộ đọc (directives.py). Người gửi khai báo bằng
+    # 7: chỉ đạo MUA của nhà đầu tư riêng trong chat, LLM cục bộ đọc (directives.py). Người gửi khai báo bằng
     # MSUP_DIRECTIVE_SENDERS (platform:sender_id). directive_scan: 0 chưa xét, 1 đã trích, 2 không cần, 3 lỗi.
     """
     ALTER TABLE messages ADD COLUMN directive_scan INTEGER NOT NULL DEFAULT 0;

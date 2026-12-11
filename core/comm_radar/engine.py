@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 LLM_DOWN_ALERT_AFTER = timedelta(minutes=10)
 PII_SCAN_BUDGET_S = 90      # mỗi lượt quét: dò dữ liệu cá nhân tối đa chừng này giây khi không có chat nào đến hạn
 PII_PREFETCH_EVERY = timedelta(minutes=5)
-DIRECTIVE_SCAN_BUDGET_S = 30  # chỉ đạo mua Ms Phương (directives.py): chạy TRƯỚC dò dữ liệu cá nhân, cần báo sớm
+DIRECTIVE_SCAN_BUDGET_S = 30  # chỉ đạo mua của nhà đầu tư riêng (directives.py): chạy TRƯỚC dò dữ liệu cá nhân, cần báo sớm
 BROKER_SCAN_BUDGET_S = 60   # sau dò dữ liệu cá nhân: đọc thư CTCK tìm sự kiện chứng khoán tối đa chừng này giây
 LLM_BACKOFF_MAX_S = 600
 CHAT_BACKOFF_MAX_S = 900
@@ -168,7 +168,7 @@ class Engine:
                 self._llm_up(current())
 
     async def _directive_scan(self, current: Callable[[], datetime]) -> None:
-        """Chỉ đạo MUA của Ms Phương trong chat (trade_directives): GPU rảnh mới chạy, tối đa DIRECTIVE_SCAN_BUDGET_S giây."""
+        """Chỉ đạo MUA của nhà đầu tư riêng trong chat (trade_directives): GPU rảnh mới chạy, tối đa DIRECTIVE_SCAN_BUDGET_S giây."""
         deadline = time.monotonic() + DIRECTIVE_SCAN_BUDGET_S
         while time.monotonic() < deadline:
             try:

@@ -1,4 +1,4 @@
-# comm-radar — lệnh thường dùng. Trên tinphan-pc chỉ cần: make check && make up
+# comm-radar — lệnh thường dùng. Trên máy chạy chỉ cần: make check && make up
 .PHONY: test test-core test-py test-js lint check build up down logs ps backup
 
 test: test-core test-py test-js

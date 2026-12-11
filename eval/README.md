@@ -6,7 +6,7 @@ Runner chạy **đúng pipeline thật**: ingest → `process_chat` → `apply_e
 
 ## Chạy
 
-Chạy trên máy có LLM (tinphan-pc), dùng cùng file `.env` với lúc `serve`. Đã deploy bằng Docker (deploy/README.md):
+Chạy trên máy có LLM, dùng cùng file `.env` với lúc `serve`. Đã deploy bằng Docker (deploy/README.md):
 
 ```bash
 docker compose run --rm --no-deps -v ./eval:/eval core eval /eval/cases --report /eval/reports/$(date +%F)-qwen3-14b.md

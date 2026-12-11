@@ -46,7 +46,7 @@ else
   fails=$((fails + 1))
   if [ "$fails" -ge "$threshold" ] && [ "$alerted" = 0 ]; then
     notify "🔴 comm-radar KHÔNG phản hồi /healthz $fails lần liên tiếp (từ khoảng $((fails * 5)) phút trước). \
-Kiểm tra trên tinphan-pc: docker compose ps; docker compose logs --tail 100 core" && alerted=1
+Kiểm tra trên máy chủ: docker compose ps; docker compose logs --tail 100 core" && alerted=1
   fi
   # /fail cũng chờ đủ ngưỡng: core khởi động lại (make up) đúng lúc kiểm tra không thành báo động giả
   if [ "$fails" -ge "$threshold" ]; then ping "/fail"; fi

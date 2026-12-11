@@ -3,8 +3,8 @@
 # Chat CHƯA có ở đây vẫn được ghi nhận (web UI › Chat) nhưng KHÔNG trích việc cho tới khi bạn bật.
 
 me:
-  aliases: ["Tín", "em Tín", "anh Tín"]          # cách người khác gọi bạn — LLM dùng để biết việc có phải của bạn
-  note: "Môi giới chứng khoán; khách gọi 'em', đồng nghiệp gọi 'Tín'"
+  aliases: ["Nam", "em Nam", "anh Nam"]          # cách người khác gọi bạn — LLM dùng để biết việc có phải của bạn
+  note: "Môi giới chứng khoán; khách gọi 'em', đồng nghiệp gọi 'Nam'"
 
 chats:
   # platform: telegram | whatsapp | zalo; chat_id lấy trên web UI › Chat sau khi có tin đầu tiên
@@ -18,3 +18,11 @@ contacts:
   - {platform: zalo, sender_id: "1111111111", name: "Anh Hùng", vip: true, role: "khách hàng lớn", person: "Hùng"}
   - {platform: telegram, sender_id: "222222222", name: "Anh Hùng", vip: true, person: "Hùng"}       # cùng người, khác nền tảng
   - {platform: telegram, sender_id: "333333333", name: "Sếp Dũng", role: "trưởng phòng"}
+
+# ---- Tuỳ chọn: chỉ đạo MUA của MỘT nhà đầu tư riêng (directives.py). Bỏ trống = tắt.
+# msup_directive_senders: ["whatsapp:84900000001@s.whatsapp.net"]   # mã người gửi trên nền tảng (không theo tên)
+# trade_directive_investor: "Ms Lan"     # tên nhà đầu tư: dùng trong prompt và làm tên người liên hệ mặc định
+# trade_directive_portfolio: "msup"      # mã kế hoạch ghi kèm mỗi chỉ đạo (central-brain/THP đọc theo mã này)
+# watched_contacts:                      # người cần theo dõi nhịp trả lời (mặc định = người chỉ đạo ở trên)
+#   - name: "Ms Lan"
+#     senders: ["whatsapp:84900000001@s.whatsapp.net"]

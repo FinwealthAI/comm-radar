@@ -19,7 +19,7 @@
 # Xem danh sách: docker compose exec core comm-radar aliases — muốn tên dễ nhớ thì thêm mục mới vào đây.
 entries:
   - alias: Boss
-    names: ["Tín", "anh Tín", "em Tín"]
+    names: ["Nam", "anh Nam", "em Nam"]
   - alias: KH-A
     names: ["Anh Hùng", "Nguyễn Văn Hùng"]
     phones: ["0901 234 567"]

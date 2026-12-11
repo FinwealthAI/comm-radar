@@ -1,4 +1,4 @@
-# comm-radar trên tinphan-pc. Hướng dẫn: deploy/README.md
+# comm-radar (một máy, Docker Compose). Hướng dẫn: deploy/README.md
 #
 # network_mode: host cho mọi dịch vụ: core tự bind đúng 127.0.0.1 + IP Tailscale (HTTP_HOST trong .env), connector gọi
 # core qua 127.0.0.1, core gọi Ollama ở 127.0.0.1:11434. KHÔNG dùng "ports:" — Docker publish cổng sẽ đi vòng qua

@@ -1,8 +1,14 @@
-"""Chỉ đạo MUA của nhà đầu tư Ms Phương trong chat — LLM CỤC BỘ đọc, code kiểm lại, ra MCP dạng có cấu trúc.
+"""Chỉ đạo MUA của MỘT nhà đầu tư riêng trong chat — LLM CỤC BỘ đọc, code kiểm lại, ra MCP dạng có cấu trúc.
 
 Vd "VCB mua từ 47 mua 500M", "IMP mua tiếp từ 29k cho 50tr tiếp nha e", "MBB nâng 16.5 lên thành 16.9 nha e" →
-symbol + giá chỉ đạo (nghìn đồng) + giá trị. central-brain báo chủ, chủ đồng ý thì agent thêm lệnh vào kế hoạch Ms Phương
-và chạy lại kế hoạch qua MCP ghi THP (mỗi lần ghi có thẻ duyệt).
+symbol + giá chỉ đạo (nghìn đồng) + giá trị. central-brain báo chủ, chủ đồng ý thì agent thêm lệnh vào kế hoạch của nhà
+đầu tư đó và chạy lại kế hoạch qua MCP ghi THP (mỗi lần ghi có thẻ duyệt).
+
+Phần riêng của từng người dùng nằm trong radar.yaml (không commit), không nằm trong code:
+    msup_directive_senders: ["whatsapp:849...@s.whatsapp.net"]   # ai được coi là người chỉ đạo
+    trade_directive_investor: "Ms Lan"     # tên nhà đầu tư (prompt LLM + tên người liên hệ mặc định), mặc định "nhà đầu tư"
+    trade_directive_portfolio: "msup"      # mã kế hoạch ghi kèm mỗi chỉ đạo, mặc định "msup"
+(hoặc biến môi trường MSUP_DIRECTIVE_SENDERS / TRADE_DIRECTIVE_INVESTOR / TRADE_DIRECTIVE_PORTFOLIO).
 
 Chỉ đọc tin của người gửi khai báo (`msup_directive_senders` trong radar.yaml và/hoặc biến MSUP_DIRECTIVE_SENDERS,
 dạng "whatsapp:<sender_id>", so theo mã người gửi của nền tảng, không theo tên hiển thị); không khai báo = tắt.
@@ -32,7 +38,8 @@ from .util import iso, parse_iso, utcnow
 
 log = logging.getLogger(__name__)
 
-PORTFOLIO = "msup"
+DEFAULT_PORTFOLIO = "msup"
+DEFAULT_INVESTOR = "nhà đầu tư"
 ACTIONS = ("buy", "change_price")
 SCAN_HOURS = 36           # tin cũ hơn không còn là chỉ đạo "đang chờ"
 CONTEXT_MINUTES = 30      # vài tin trước của cùng người trong chat (tách câu: mã ở tin trước, giá ở tin sau)
@@ -44,7 +51,7 @@ SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9]{2,9}$")
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 AMOUNT_RE = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(tr|triệu|trieu|m|tỷ|tỉ|ty|ti|b|k\s*cp|nghìn\s*cp|cp)\b", re.IGNORECASE)
 
-SYSTEM = """Bạn đọc tin nhắn của MỘT nhà đầu tư (chị Phương) gửi môi giới, và trích CHỈ ĐẠO MUA cổ phiếu.
+SYSTEM = """Bạn đọc tin nhắn của MỘT nhà đầu tư ({investor}) gửi môi giới, và trích CHỈ ĐẠO MUA cổ phiếu.
 Chỉ hai loại:
 - buy: mua mới / mua tiếp / mua thêm một mã ở một giá, vd "VCB mua từ 47 mua 500M", "IMP mua tiếp từ 29k cho 50tr".
 - change_price: đổi giá chỉ đạo của lệnh MUA đã có, vd "MBB nâng 16.5 lên thành 16.9" (old_price 16.5, price 16.9).
@@ -81,28 +88,52 @@ SCHEMA: dict[str, Any] = {
 }
 
 
-_yaml_cache: tuple[str, float, tuple[str, ...]] | None = None
+_yaml_cache: tuple[str, float, dict[str, Any]] | None = None
 
 
-def _yaml_senders() -> tuple[str, ...]:
-    """`msup_directive_senders: ["whatsapp:849...@s.whatsapp.net"]` trong radar.yaml (RADAR_CONFIG; file không commit,
-    sửa là có hiệu lực, không cần khởi động lại). Lỗi đọc → rỗng."""
+def _yaml() -> dict[str, Any]:
+    """radar.yaml (RADAR_CONFIG; file không commit, sửa là có hiệu lực, không cần khởi động lại). Lỗi đọc → {}."""
     global _yaml_cache
     path = Path(os.environ.get("RADAR_CONFIG", "config/radar.yaml"))
     try:
         mtime = path.stat().st_mtime
     except OSError:
-        return ()
+        return {}
     if _yaml_cache and _yaml_cache[0] == str(path) and _yaml_cache[1] == mtime:
         return _yaml_cache[2]
     try:
-        raw = load_yaml(path).get("msup_directive_senders") or []
+        data = load_yaml(path)
+        data = data if isinstance(data, dict) else {}
     except Exception as exc:  # YAML hỏng: không làm hỏng vòng quét
         log.warning("Chỉ đạo mua: không đọc được %s (%s)", path, type(exc).__name__)
-        raw = []
-    values = tuple(str(x) for x in raw) if isinstance(raw, list) else (str(raw),)
-    _yaml_cache = (str(path), mtime, values)
-    return values
+        data = {}
+    _yaml_cache = (str(path), mtime, data)
+    return data
+
+
+def _yaml_senders() -> tuple[str, ...]:
+    """`msup_directive_senders: ["whatsapp:849...@s.whatsapp.net"]` trong radar.yaml."""
+    raw = _yaml().get("msup_directive_senders") or []
+    return tuple(str(x) for x in raw) if isinstance(raw, list) else (str(raw),)
+
+
+def _setting(env_name: str, yaml_key: str, default: str) -> str:
+    value = os.environ.get(env_name, "").strip() or str(_yaml().get(yaml_key) or "").strip()
+    return value or default
+
+
+def investor() -> str:
+    """Tên nhà đầu tư: TRADE_DIRECTIVE_INVESTOR hoặc `trade_directive_investor` trong radar.yaml."""
+    return _setting("TRADE_DIRECTIVE_INVESTOR", "trade_directive_investor", DEFAULT_INVESTOR)
+
+
+def portfolio() -> str:
+    """Mã kế hoạch ghi kèm chỉ đạo: TRADE_DIRECTIVE_PORTFOLIO hoặc `trade_directive_portfolio` trong radar.yaml."""
+    return _setting("TRADE_DIRECTIVE_PORTFOLIO", "trade_directive_portfolio", DEFAULT_PORTFOLIO)
+
+
+def system_prompt() -> str:
+    return SYSTEM.replace("{investor}", investor())
 
 
 def senders() -> set[tuple[str, str]]:
@@ -240,7 +271,7 @@ async def scan_once(db: Database, llm: LocalLLM, tz: ZoneInfo, now: datetime | N
             + f"TIN CHÍNH ({sent_local:%d/%m/%Y %H:%M}):\n{text}\n\n"
             'Trả về JSON {"items": [...]} ("items": [] nếu tin chính không có chỉ đạo mua).')
     try:
-        result = await llm.chat_json(SYSTEM, user, SCHEMA)
+        result = await llm.chat_json(system_prompt(), user, SCHEMA)
     except LLMUnavailable:
         raise
     except LLMError as exc:
@@ -251,13 +282,14 @@ async def scan_once(db: Database, llm: LocalLLM, tz: ZoneInfo, now: datetime | N
         return 0
     items = validate((result.data or {}).get("items") or [], text, context)
     created = iso(now)
+    plan = portfolio()
     quote = " ".join(text.split())[:300]
     with db.tx():
         for it in items:
             db.execute("""INSERT OR IGNORE INTO trade_directives
                           (platform, chat_id, message_row_id, sent_at, portfolio, symbol, action, price, old_price,
                            amount, detail, quote, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                       (m["platform"], m["chat_id"], m["id"], m["sent_at"], PORTFOLIO, it["symbol"], it["action"],
+                       (m["platform"], m["chat_id"], m["id"], m["sent_at"], plan, it["symbol"], it["action"],
                         it["price"], it["old_price"], it["amount"], it["detail"], quote, llm.model, created))
         db.execute("UPDATE messages SET directive_scan = 1 WHERE id = ?", (m["id"],))
     if items:

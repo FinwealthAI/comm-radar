@@ -1,4 +1,4 @@
-"""Người liên hệ cần theo dõi nhịp trả lời (vd nhà đầu tư Ms Phương): tin của họ chờ chủ trả lời, chủ đã nhắn gì hôm nay.
+"""Người liên hệ cần theo dõi nhịp trả lời (vd nhà đầu tư riêng): tin của họ chờ chủ trả lời, chủ đã nhắn gì hôm nay.
 
 Chỉ đếm thời gian, KHÔNG dùng LLM: tin nào của người liên hệ gửi SAU tin cuối của TÔI trong cùng chat là "đang chờ trả
 lời" (nhóm cũng tính: người liên hệ nhắn trong nhóm mà TÔI chưa nhắn gì sau đó). central-brain đọc qua
@@ -6,9 +6,10 @@ get_contact_activity để nhắc khi chờ quá lâu / sáng chưa gửi bản 
 
 Khai báo (radar.yaml, sửa là có hiệu lực):
     watched_contacts:
-      - name: "Ms Phương"
+      - name: "Ms Lan"
         senders: ["whatsapp:849...@s.whatsapp.net"]
-Không khai báo `watched_contacts` thì mặc định một người "Ms Phương" = người gửi chỉ đạo mua (directives.senders()).
+Không khai báo `watched_contacts` thì mặc định một người = người gửi chỉ đạo mua (directives.senders()), tên lấy từ
+`trade_directive_investor` (directives.investor()).
 So theo mã người gửi của nền tảng, không theo tên hiển thị.
 """
 
@@ -28,7 +29,6 @@ from .util import iso
 
 log = logging.getLogger(__name__)
 
-DEFAULT_NAME = "Ms Phương"
 CHAT_DAYS = 30        # chat có người liên hệ nhắn trong 30 ngày gần nhất
 MAX_WAITING = 5       # tối đa vài tin đang chờ mỗi chat (cũ nhất trước)
 
@@ -51,7 +51,7 @@ def _parse(raw: Any) -> list[tuple[str, set[tuple[str, str]]]]:
 
 
 def contacts() -> list[tuple[str, set[tuple[str, str]]]]:
-    """[(tên hiển thị, {(platform, sender_id)})]. YAML hỏng / không khai báo → mặc định Ms Phương (nếu có người gửi)."""
+    """[(tên hiển thị, {(platform, sender_id)})]. YAML hỏng / không khai báo → mặc định nhà đầu tư chỉ đạo (nếu có người gửi)."""
     path = Path(os.environ.get("RADAR_CONFIG", "config/radar.yaml"))
     raw = None
     try:
@@ -63,7 +63,7 @@ def contacts() -> list[tuple[str, set[tuple[str, str]]]]:
     if parsed or raw:
         return parsed
     senders = directives.senders()
-    return [(DEFAULT_NAME, senders)] if senders else []
+    return [(directives.investor(), senders)] if senders else []
 
 
 def activity(db: Database, now: datetime, tz: ZoneInfo, *, hours: int = 12,
