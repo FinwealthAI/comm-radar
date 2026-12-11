@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import broker_events, iphone, repo
+from . import broker_events, directives, iphone, repo
 from .bot import RadarBot
 from .config import Settings, batch_limit
 from .db import Database
@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 LLM_DOWN_ALERT_AFTER = timedelta(minutes=10)
 PII_SCAN_BUDGET_S = 90      # mỗi lượt quét: dò dữ liệu cá nhân tối đa chừng này giây khi không có chat nào đến hạn
 PII_PREFETCH_EVERY = timedelta(minutes=5)
+DIRECTIVE_SCAN_BUDGET_S = 30  # chỉ đạo mua Ms Phương (directives.py): chạy TRƯỚC dò dữ liệu cá nhân, cần báo sớm
 BROKER_SCAN_BUDGET_S = 60   # sau dò dữ liệu cá nhân: đọc thư CTCK tìm sự kiện chứng khoán tối đa chừng này giây
 LLM_BACKOFF_MAX_S = 600
 CHAT_BACKOFF_MAX_S = 900
@@ -142,7 +143,9 @@ class Engine:
         else:
             # trích việc luôn đi trước; GPU rảnh mới dò dữ liệu cá nhân cho MCP
             if not done:
-                await self._pii_scan(current)
+                await self._directive_scan(current)
+                if not still_backing_off(self.state.llm_backoff_until, current(), LLM_BACKOFF_MAX_S):
+                    await self._pii_scan(current)
                 if not still_backing_off(self.state.llm_backoff_until, current(), LLM_BACKOFF_MAX_S):
                     await self._broker_scan(current)
         return done
@@ -163,6 +166,24 @@ class Engine:
                 return
             if n:
                 self._llm_up(current())
+
+    async def _directive_scan(self, current: Callable[[], datetime]) -> None:
+        """Chỉ đạo MUA của Ms Phương trong chat (trade_directives): GPU rảnh mới chạy, tối đa DIRECTIVE_SCAN_BUDGET_S giây."""
+        deadline = time.monotonic() + DIRECTIVE_SCAN_BUDGET_S
+        while time.monotonic() < deadline:
+            try:
+                n = await directives.scan_once(self.db, self.extractor.llm, self.settings.tz, current())
+            except LLMUnavailable as exc:
+                self._llm_down(str(exc), current())
+                return
+            except Exception:  # dữ liệu lạ: ghi log, không làm hỏng vòng quét
+                log.exception("Quét chỉ đạo mua lỗi")
+                return
+            finally:
+                self.state.last_tick_at = current()
+            if n < 0:
+                return
+            self._llm_up(current())
 
     async def _broker_scan(self, current: Callable[[], datetime]) -> None:
         """Sự kiện chứng khoán trong thư CTCK (broker_events): GPU rảnh mới chạy, tối đa BROKER_SCAN_BUDGET_S giây."""
@@ -273,6 +294,7 @@ class Engine:
         with self.db.tx():
             outbox = self.db.execute("DELETE FROM outbox WHERE state != 'pending' AND created_at < ?", (cutoff,))
             broker_events.purge(self.db, now)
+            directives.purge(self.db, now)
             repo.kv_set(self.db, "last_purge_day", today)
         log.info("Dọn dữ liệu cũ: %d tin, %d lượt trích, %d thông báo", msgs, extractions, outbox)
 
