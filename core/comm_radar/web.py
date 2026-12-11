@@ -493,7 +493,8 @@ class Web:
         if data is None:
             return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
         task_id = int(request.path_params["task_id"])
-        ok, msg, task = apply_task_action(self.db, task_id, data.get("action", ""), source="web")
+        ok, msg, task = apply_task_action(self.db, task_id, data.get("action", ""), source="web",
+                                          iphone=bool(self.settings.iphone_remind_url))
         nxt = data.get("next", "")
         target = nxt if nxt.startswith(("/tasks", "/review")) and not nxt.startswith("//") else f"/tasks/{task_id}"
         return self.done(request, target, msg, ok, status=(task or {}).get("status", ""))

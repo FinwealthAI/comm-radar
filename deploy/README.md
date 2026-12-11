@@ -166,6 +166,19 @@ docker compose restart whatsapp                # khởi động lại một conn
 - Đổi `INTERNAL_TOKEN`, `MCP_READ_TOKEN` hoặc `WEB_PASSWORD`: sửa `.env`, chạy `docker compose up -d`, rồi cập nhật token MCP ở phía central-brain.
 - **Không** đổi `DB_KEY` theo cách đó: DB sẽ không mở được.
 
+## 8b. Nhận việc → Lời nhắc iPhone
+
+Bấm **Nhận** (hoặc **Đang làm**) trên Radar Bot / web → comm-radar gửi việc sang dịch vụ phone của central-brain, dịch vụ
+đó tạo lời nhắc trên iPhone qua App OpenClaw (tên bắt đầu bằng `📡`, có hạn = hạn của việc, ghi chú = người nhờ, nguồn,
+câu trích). Mỗi việc một lần; báo xong / bỏ việc KHÔNG đụng tới iPhone, bạn tự tick trong app Lời nhắc.
+App OpenClaw đang đóng → lời nhắc chờ, iPhone nhận thông báo chung "Việc mới từ comm-radar", mở App là có.
+
+Bật: trên central-brain chạy `deploy/phone-setup.sh` (tạo `COMM_RADAR_REMIND_TOKEN`) và khởi động lại
+`central-brain-phone`; rồi thêm vào `.env` của comm-radar và `make up`:
+
+    IPHONE_REMIND_URL=http://127.0.0.1:8720/remind
+    IPHONE_REMIND_TOKEN=<giá trị COMM_RADAR_REMIND_TOKEN trong .env của central-brain>
+
 ## 9. Sự cố thường gặp
 
 | Triệu chứng | Cách xử lý |

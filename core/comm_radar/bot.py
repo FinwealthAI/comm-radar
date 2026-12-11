@@ -332,7 +332,8 @@ class RadarBot:
         parts = data.split(":")
         if len(parts) != 3 or parts[0] != "t" or not parts[1].isdigit() or parts[2] not in ACTIONS:
             return "Nút không hợp lệ"
-        _, toast, _ = apply_task_action(self.db, int(parts[1]), parts[2], source="Radar Bot")
+        _, toast, _ = apply_task_action(self.db, int(parts[1]), parts[2], source="Radar Bot",
+                                        iphone=bool(self.settings.iphone_remind_url))
         return toast
 
     async def _reply(self, text: str) -> None:

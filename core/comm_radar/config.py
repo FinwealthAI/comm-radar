@@ -123,6 +123,9 @@ class Settings:
     bot_owner_id: str
     quiet_hours: tuple[int, int] | None
     heartbeat_stale_s: int
+    # Nhận việc → lời nhắc iPhone qua dịch vụ phone của central-brain (cùng máy). Trống = tắt.
+    iphone_remind_url: str = ""
+    iphone_remind_token: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -180,6 +183,8 @@ class Settings:
             bot_owner_id=env("RADAR_BOT_OWNER_ID"),
             quiet_hours=quiet_hours,
             heartbeat_stale_s=env_int("HEARTBEAT_STALE_SECONDS", 180),
+            iphone_remind_url=env("IPHONE_REMIND_URL"),
+            iphone_remind_token=env("IPHONE_REMIND_TOKEN"),
         )
         settings.validate()
         return settings
@@ -191,6 +196,13 @@ class Settings:
             raise ConfigError(
                 f"LLM_BASE_URL={self.llm_base_url} không phải máy riêng/LAN/Tailscale — comm-radar không gửi tin nhắn lên cloud."
             )
+        if self.iphone_remind_url:
+            parsed = urlparse(self.iphone_remind_url)
+            if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost"}:
+                raise ConfigError("IPHONE_REMIND_URL chỉ được là http://127.0.0.1:… (dịch vụ phone central-brain cùng máy)")
+            if len(self.iphone_remind_token) < 32:
+                raise ConfigError("Có IPHONE_REMIND_URL thì IPHONE_REMIND_TOKEN phải ≥ 32 ký tự "
+                                  "(= COMM_RADAR_REMIND_TOKEN của central-brain)")
         if self.bot_token and not self.bot_owner_id.isdigit():
             raise ConfigError("Có RADAR_BOT_TOKEN thì phải có RADAR_BOT_OWNER_ID = user id Telegram (số) của bạn")
 

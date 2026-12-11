@@ -14,7 +14,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from . import broker_events, repo
+import httpx
+
+from . import broker_events, iphone, repo
 from .bot import RadarBot
 from .config import Settings, batch_limit
 from .db import Database
@@ -341,6 +343,10 @@ class Engine:
             asyncio.create_task(self._loop("sweep", self.settings.sweep_interval_s, self.sweep_once), name="sweep"),
             asyncio.create_task(self._loop("maintenance", 60, self.maintenance_once), name="maintenance"),
         ]
+        if self.settings.iphone_remind_url:
+            client = httpx.AsyncClient(timeout=15, trust_env=False)  # chỉ gọi 127.0.0.1, không qua proxy
+            self._tasks.append(asyncio.create_task(
+                self._loop("iphone", 5, lambda: iphone.drain(self.db, self.settings, client)), name="iphone"))
         if self.bot is not None:
             self._tasks += [
                 asyncio.create_task(self._loop("outbox", 5, self.bot.drain), name="outbox"),

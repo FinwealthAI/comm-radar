@@ -78,8 +78,12 @@ def visible_actions(status: str) -> list[str]:
     return out
 
 
-def apply_task_action(db: Database, task_id: int, action: str, *, source: str) -> tuple[bool, str, dict[str, Any] | None]:
-    """Trả (thành công, lời báo, task sau khi đổi)."""
+def apply_task_action(db: Database, task_id: int, action: str, *, source: str,
+                      iphone: bool = False) -> tuple[bool, str, dict[str, Any] | None]:
+    """Trả (thành công, lời báo, task sau khi đổi).
+
+    iphone=True (đã cấu hình IPHONE_REMIND_URL): việc vừa thành 'đã nhận'/'đang làm' → xếp lời nhắc iPhone vào hộp thư
+    đi, CÙNG giao dịch với đổi trạng thái. Mỗi việc một lần; xong/bỏ thì không đụng tới iPhone (chủ tự tick)."""
     if action not in ACTIONS:
         return False, "Hành động không hợp lệ", None
     task = repo.get_task(db, task_id)
@@ -104,5 +108,9 @@ def apply_task_action(db: Database, task_id: int, action: str, *, source: str) -
         fields["feedback"] = fb
         fields["feedback_at"] = iso(utcnow())
         note = f"{source} · {FEEDBACK[fb]}"
-    repo.update_task(db, task_id, fields, event=event, note=note)
+    with db.tx():
+        repo.update_task(db, task_id, fields, event=event, note=note)
+        if iphone and new_status in ("open", "in_progress") and not repo.iphone_queued(db, task_id):
+            repo.enqueue(db, repo.IPHONE_KIND, task_id=task_id, note=source)
+            toast += " · đã gửi sang Lời nhắc iPhone"
     return True, toast, repo.get_task(db, task_id)

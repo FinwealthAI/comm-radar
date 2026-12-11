@@ -543,7 +543,8 @@ def queue_stats(db: Database) -> Row:
 
 # ---------------------------------------------------------------------------- hộp thư đi (Radar Bot)
 
-OUTBOX_KINDS = ("new", "updated", "likely_done", "follow_up", "reminder", "deadline", "alert")
+OUTBOX_KINDS = ("new", "updated", "likely_done", "follow_up", "reminder", "deadline", "alert", "iphone")
+IPHONE_KIND = "iphone"  # không phải tin Radar Bot: lời nhắc iPhone khi nhận việc (iphone.py gửi)
 
 
 def enqueue(db: Database, kind: str, *, task_id: int | None = None, urgent: bool = False, note: str = "",
@@ -556,12 +557,21 @@ def enqueue(db: Database, kind: str, *, task_id: int | None = None, urgent: bool
     )
 
 
-def due_outbox(db: Database, now: datetime, limit: int = 20) -> list[Row]:
+def due_outbox(db: Database, now: datetime, limit: int = 20, *, iphone: bool = False) -> list[Row]:
+    """iphone=False: tin Radar Bot; True: chỉ lời nhắc iPhone. Hai vòng gửi riêng, lỗi bên này không chặn bên kia."""
     return db.all(
-        """SELECT * FROM outbox WHERE state = 'pending' AND (not_before IS NULL OR not_before <= ?)
-           ORDER BY urgent DESC, id LIMIT ?""",
-        (iso(now), limit),
+        f"""SELECT * FROM outbox WHERE state = 'pending' AND (not_before IS NULL OR not_before <= ?)
+           AND kind {'=' if iphone else '!='} ? ORDER BY urgent DESC, id LIMIT ?""",
+        (iso(now), IPHONE_KIND, limit),
     )
+
+
+def iphone_queued(db: Database, task_id: int) -> bool:
+    """Việc đã từng được đưa sang iPhone (đang chờ hoặc đã gửi) — mở lại việc không tạo lời nhắc thứ hai."""
+    return db.one(
+        "SELECT 1 AS x FROM outbox WHERE kind = ? AND task_id = ? AND state IN ('pending', 'sent') LIMIT 1",
+        (IPHONE_KIND, task_id),
+    ) is not None
 
 
 def outbox_done(db: Database, outbox_id: int, state: str, error: str | None = None) -> None:
