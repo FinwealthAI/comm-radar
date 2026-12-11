@@ -200,6 +200,29 @@ MIGRATIONS: list[str] = [
        AND EXISTS (SELECT 1 FROM task_events e WHERE e.task_id = tasks.id AND e.kind IN ('accepted', 'started', 'done'));
     CREATE INDEX ix_tasks_feedback ON tasks (feedback, feedback_at);
     """,
+    # 6: sự kiện chứng khoán trích từ thư CTCK bằng LLM cục bộ (broker_events.py): CP cổ tức / thưởng / quyền mua đã
+    # phân bổ vào TK… Không phụ thuộc người gửi / tiêu đề. broker_scan: 0 chưa xét, 1 đã trích, 2 không cần, 3 lỗi.
+    """
+    ALTER TABLE messages ADD COLUMN broker_scan INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE messages ADD COLUMN broker_attempts INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX ix_messages_broker_scan ON messages (broker_scan, sent_at);
+    CREATE TABLE broker_events (
+        id INTEGER PRIMARY KEY,
+        platform TEXT NOT NULL,
+        chat_id TEXT NOT NULL,
+        message_row_id INTEGER,
+        sent_at TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        record_date TEXT,
+        effective_date TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        UNIQUE (platform, chat_id, message_row_id, kind, symbol)
+    );
+    CREATE INDEX ix_broker_events_date ON broker_events (effective_date, kind);
+    """,
 ]
 
 
