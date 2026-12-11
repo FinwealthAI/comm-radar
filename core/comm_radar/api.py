@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -27,12 +28,41 @@ from .config import Settings
 from .db import Database
 from .ingest import ingest
 from .models import ConnectorStatus, IncomingBatch, IncomingMessage
-from .phone_mail import PhoneMail, to_incoming
+from .phone_mail import PhoneMail, recipient_role, to_incoming
 from .radar_config import me_profile
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
 AUTO_ALIAS = re.compile(r"(?:NG|TC)-[A-Z2-7]{5}")
 MAX_NAME_LOOKUPS = 50
+
+
+log = logging.getLogger(__name__)
+
+
+def auth_problem(header: str | None, token: str) -> str:
+    """Mô tả DẠNG lỗi của header xác thực (không bao giờ chứa token) để dò Phím tắt cấu hình sai."""
+    if not header:
+        return "thiếu header Authorization"
+    if header != header.strip():
+        return "header có dấu cách/xuống dòng thừa ở đầu hoặc cuối"
+    scheme, _, value = header.partition(" ")
+    if scheme != "Bearer":
+        return f"tiền tố không phải 'Bearer ' (dài {len(scheme)} ký tự)"
+    if value != value.strip():
+        return "thừa dấu cách giữa 'Bearer' và token"
+    if len(value) != len(token):
+        return f"token dài {len(value)} ký tự, cần {len(token)}"
+    return "token cùng độ dài nhưng khác giá trị"
+
+
+def field_shape(raw: str | None) -> str:
+    """DẠNG của trường to/cc (không ghi địa chỉ hay tên) để dò Phím tắt gửi thiếu người nhận."""
+    if raw is None:
+        return "không gửi"
+    parts = [p for p in re.split(r"[;,\n]+", raw) if p.strip()]
+    if not parts:
+        return "rỗng"
+    return f"{len(parts)} mục, {sum('@' in p for p in parts)} có địa chỉ"
 
 
 def bearer_ok(header: str | None, token: str) -> bool:
@@ -73,7 +103,10 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         return JSONResponse({"ok": True, "outcomes": dict(outcomes)})
 
     async def post_phone_mail(request: Request) -> JSONResponse:
-        if not bearer_ok(request.headers.get("authorization"), settings.phone_mail_token):
+        header = request.headers.get("authorization")
+        if not bearer_ok(header, settings.phone_mail_token):
+            if settings.phone_mail_token:
+                log.warning("Phím tắt mail bị từ chối: %s", auth_problem(header, settings.phone_mail_token))
             return unauthorized()
         body = await _read_json_body(request)
         if isinstance(body, JSONResponse):
@@ -84,7 +117,9 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
             where = sorted({".".join(str(p) for p in e["loc"][:2]) for e in exc.errors()})[:10]
             return JSONResponse({"error": "invalid", "where": where}, status_code=422)
         me = me_profile(db)
-        incoming = to_incoming(mail, my_emails=me.emails, my_aliases=me.aliases)
+        incoming = to_incoming(mail, my_emails=me.emails, my_aliases=me.aliases, my_names=me.names)
+        log.info("Mail công ty: to=%s; cc=%s; vai trò=%s; %s", field_shape(mail.to), field_shape(mail.cc),
+                 recipient_role(mail, me.emails, me.names)[0], "bỏ qua" if incoming is None else "nhận")
         if incoming is None:
             return JSONResponse({"ok": True, "outcome": "skipped"})
         outcome = ingest(db, settings, IncomingMessage.model_validate(incoming))

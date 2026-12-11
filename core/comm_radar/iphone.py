@@ -60,9 +60,7 @@ async def drain(db: Database, settings: Settings, client: httpx.AsyncClient, now
         if task is None or task["status"] in ("done", "dismissed"):
             repo.outbox_done(db, row["id"], "dropped", "task đã đóng/không còn trước khi gửi")
             continue
-        if settings.shadow_mode:
-            repo.outbox_done(db, row["id"], "shadow")
-            continue
+        # KHÔNG chặn theo SHADOW_MODE: shadow chỉ cấm bot TỰ nhắn chủ. Hàng này chỉ có khi chủ tự bấm Nhận/Đang làm.
         attempts = row["attempts"] + 1
         try:
             res = await client.post(settings.iphone_remind_url, json=payload(task, settings),

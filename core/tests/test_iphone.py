@@ -89,6 +89,20 @@ def test_drain_posts_payload_with_local_due(db, tmp_path):
     assert _queued(db, tid)[0]["state"] == "sent"
 
 
+def test_drain_sends_even_in_shadow_mode(db, tmp_path):
+    """Shadow chỉ cấm bot tự nhắn; lời nhắc sinh từ việc CHỦ tự bấm Nhận vẫn phải đi."""
+    settings = make_settings(tmp_path, iphone_remind_url=URL, iphone_remind_token=TOKEN, shadow_mode=True)
+    tid = _task(db)
+    apply_task_action(db, tid, "accept", source="bot", iphone=True)
+
+    async def run():
+        async with _client(lambda r: httpx.Response(202)) as client:
+            return await iphone.drain(db, settings, client)
+
+    assert anyio.run(run) == 1
+    assert _queued(db, tid)[0]["state"] == "sent"
+
+
 def test_drain_retries_on_error_and_drops_closed_tasks(db, tmp_path):
     settings = make_settings(tmp_path, iphone_remind_url=URL, iphone_remind_token=TOKEN)
     tid = _task(db)

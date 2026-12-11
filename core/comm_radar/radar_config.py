@@ -27,6 +27,7 @@ class MeProfile:
     aliases: list[str] = field(default_factory=list)
     note: str = ""
     emails: list[str] = field(default_factory=list)  # địa chỉ mail của TÔI: biết thư gửi riêng hay chỉ CC
+    names: list[str] = field(default_factory=list)  # họ tên hiển thị trong To/CC khi không có địa chỉ
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -49,7 +50,8 @@ def apply_config(db: Database, data: dict[str, Any], *, overwrite: bool = False)
         if "me" in data:
             me = data.get("me") or {}
             repo.kv_set(db, "me", {"aliases": [_s(a) for a in me.get("aliases") or [] if _s(a)], "note": _s(me.get("note")),
-                                   "emails": [_s(e).lower() for e in me.get("emails") or [] if "@" in _s(e)]})
+                                   "emails": [_s(e).lower() for e in me.get("emails") or [] if "@" in _s(e)],
+                                   "names": [_s(n) for n in me.get("names") or [] if _s(n)]})
         for item in data.get("chats") or []:
             platform, chat_id = _s(item.get("platform")), _s(item.get("chat_id"))
             if platform not in PLATFORMS or not chat_id:
@@ -91,4 +93,4 @@ def apply_config(db: Database, data: dict[str, Any], *, overwrite: bool = False)
 def me_profile(db: Database) -> MeProfile:
     raw = repo.kv_get(db, "me", {}) or {}
     return MeProfile(aliases=list(raw.get("aliases") or []), note=str(raw.get("note") or ""),
-                     emails=list(raw.get("emails") or []))
+                     emails=list(raw.get("emails") or []), names=list(raw.get("names") or []))

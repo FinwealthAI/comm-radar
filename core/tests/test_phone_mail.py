@@ -124,3 +124,21 @@ def test_unknown_recipients_fall_back_to_prompt():
     assert not _in(_mail(to="", cc=""))["text"].startswith("[Người nhận")  # gửi trường rỗng: không đoán
     no_me = to_incoming(_mail(to="lan@cty.vn"), now=NOW, my_emails=[], my_aliases=ALIASES)
     assert no_me is not None and not no_me["text"].startswith("[Người nhận")  # chưa khai me.emails
+
+
+def test_recipient_role_from_display_names_only():
+    from comm_radar.phone_mail import PhoneMail, recipient_role, to_incoming
+
+    def mail(to, cc="", body="Kính gửi các anh chị"):
+        return PhoneMail(sender="hc@x.vn", subject="Thong bao", body=body, to=to, cc=cc)
+
+    me = (["tin.ph@x.vn"], ["Phan Huy Tín"])
+    assert recipient_role(mail("Tin. Phan Huy"), *me) == ("direct", 0)
+    assert recipient_role(mail("An. Le Van\nPhan Huy Tin"), *me) == ("to_group", 1)
+    assert recipient_role(mail("All HCM", "An. Le Van, Tin. Phan Huy"), *me) == ("cc", 0)
+    assert recipient_role(mail("All HCM", "Tin. Nguyen Van"), *me) == ("list", 0)
+    assert recipient_role(mail("All HCM"), ["tin.ph@x.vn"], []) == (None, 0)
+
+    kw = {"my_emails": me[0], "my_names": me[1], "my_aliases": ["Tín", "anh Tín"]}
+    assert to_incoming(mail("All HCM"), **kw) is None
+    assert to_incoming(mail("All HCM", body="Dear Mr. Phan Huy Tin, please check"), **kw) is not None

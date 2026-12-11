@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from datetime import UTC, datetime
 from email.utils import getaddresses, parseaddr
 from typing import Any
@@ -64,25 +65,42 @@ ROLE_LINE = {
 }
 
 
-def _addresses(raw: str | None) -> list[str]:
-    if not raw:
-        return []
-    parts = re.split(r"[;\n]+", raw)
-    return [a.strip().lower() for _n, a in getaddresses(parts) if "@" in a]
+def _words(text: str) -> list[str]:
+    """Chữ thường, bỏ dấu: "Tin. Phan Huy" và "Phan Huy Tín" ra cùng một bộ từ."""
+    plain = unicodedata.normalize("NFKD", text.casefold().replace("đ", "d"))
+    return re.findall(r"\w+", "".join(c for c in plain if not unicodedata.combining(c)))
 
 
-def recipient_role(mail: PhoneMail, my_emails: list[str]) -> tuple[str | None, int]:
-    """(vai trò, số người nhận khác trong To). None = không biết (Phím tắt chưa gửi To, hoặc chưa khai me.emails)."""
-    mine = {e.strip().lower() for e in my_emails if "@" in e}
-    if mail.to is None or not mine:
+def _recipients(raw: str | None) -> list[str]:
+    """Mỗi người nhận một mục: địa chỉ mail, hoặc tên hiển thị (app Phím tắt thường chỉ đưa tên)."""
+    out: list[str] = []
+    for chunk in re.split(r"[;\n]+", raw or ""):
+        if "@" in chunk:
+            out += [a.strip().lower() for _n, a in getaddresses([chunk]) if "@" in a]
+        else:
+            out += [n.strip() for n in chunk.split(",") if n.strip()]
+    return out
+
+
+def recipient_role(mail: PhoneMail, my_emails: list[str], my_names: list[str] | None = None) -> tuple[str | None, int]:
+    """(vai trò, số người nhận khác trong To). None = không biết (Phím tắt chưa gửi To, hoặc chưa khai email/họ tên)."""
+    emails = {e.strip().lower() for e in my_emails if "@" in e}
+    names = [set(w) for n in my_names or [] if len(w := _words(n)) > 1]  # một chữ ("Tín") dễ trùng người khác
+    if mail.to is None:
         return None, 0
-    to, cc = _addresses(mail.to), _addresses(mail.cc)
-    if not to and not cc:
-        return None, 0  # Phím tắt gửi trường rỗng (không đọc được người nhận): đừng đoán
-    if mine & set(to):
-        others = len(set(to) - mine)
+    to, cc = _recipients(mail.to), _recipients(mail.cc)
+    everyone = to + cc
+    # Trường rỗng, hoặc không có gì để đối chiếu với dạng đang nhận (địa chỉ / tên): đừng đoán
+    if not everyone or not ((emails and any("@" in r for r in everyone)) or (names and any("@" not in r for r in everyone))):
+        return None, 0
+
+    def is_me(r: str) -> bool:
+        return r in emails if "@" in r else any(n <= set(_words(r)) for n in names)
+
+    if any(map(is_me, to)):
+        others = sum(not is_me(r) for r in to)
         return ("direct" if others == 0 else "to_group"), others
-    if mine & set(cc):
+    if any(map(is_me, cc)):
         return "cc", 0
     return "list", 0
 
@@ -114,7 +132,7 @@ def _timestamp(raw: str, now: datetime) -> datetime:
 
 
 def to_incoming(mail: PhoneMail, *, now: datetime | None = None, my_emails: list[str] | None = None,
-                my_aliases: list[str] | None = None) -> dict[str, Any] | None:
+                my_aliases: list[str] | None = None, my_names: list[str] | None = None) -> dict[str, Any] | None:
     """dict `IncomingMessage` (platform work_mail), hoặc None nếu là thư tự động / thư rỗng / thư nhóm không gọi tên TÔI."""
     now = now or datetime.now(UTC)
     name, addr = parseaddr(mail.sender)
@@ -129,9 +147,13 @@ def to_incoming(mail: PhoneMail, *, now: datetime | None = None, my_emails: list
     body = strip_reply_history(mail.body.replace("\r\n", "\n"))
     if not subject and not body:
         return None
-    role, others = recipient_role(mail, my_emails or [])
-    if role in ("to_group", "cc", "list") and my_aliases and not mentions_me(f"{subject}\n{body}", my_aliases):
-        return None
+    role, others = recipient_role(mail, my_emails or [], my_names)
+    if role in ("to_group", "cc", "list") and my_aliases:
+        content = f"{subject}\n{body}"
+        plain = f" {' '.join(_words(content))} "  # họ tên đầy đủ viết không dấu: "Mr. Phan Huy Tin"
+        full_name = any(len(w := _words(n)) > 1 and f" {' '.join(w)} " in plain for n in my_names or [])
+        if not full_name and not mentions_me(content, my_aliases):
+            return None
     text = f"[Email: {subject}]\n\n{body}".strip() if subject else body
     if role:
         text = f"{ROLE_LINE[role].format(others=others)}\n{text}"
