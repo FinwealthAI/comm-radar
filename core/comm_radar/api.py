@@ -28,6 +28,7 @@ from .db import Database
 from .ingest import ingest
 from .models import ConnectorStatus, IncomingBatch, IncomingMessage
 from .phone_mail import PhoneMail, to_incoming
+from .radar_config import me_profile
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
 AUTO_ALIAS = re.compile(r"(?:NG|TC)-[A-Z2-7]{5}")
@@ -82,7 +83,8 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         except ValidationError as exc:
             where = sorted({".".join(str(p) for p in e["loc"][:2]) for e in exc.errors()})[:10]
             return JSONResponse({"error": "invalid", "where": where}, status_code=422)
-        incoming = to_incoming(mail)
+        me = me_profile(db)
+        incoming = to_incoming(mail, my_emails=me.emails, my_aliases=me.aliases)
         if incoming is None:
             return JSONResponse({"ok": True, "outcome": "skipped"})
         outcome = ingest(db, settings, IncomingMessage.model_validate(incoming))

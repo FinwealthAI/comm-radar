@@ -86,6 +86,25 @@ RIÊNG VỚI HỘP THƯ EMAIL (nguồn hiện tại là email, không phải nh�
 """
 
 
+# Mail công ty: hộp thư chung, nhiều thư gửi cả phòng / cả công ty hoặc chỉ CC cho TÔI. ĐÈ quy tắc "mặc định là của TÔI"
+# ở trên. phone_mail.py đã bỏ trước các thư nhóm/CC không gọi tên TÔI (khi Phím tắt gửi To/CC); đây là lớp thứ hai.
+WORK_MAIL_RULES = """
+RIÊNG VỚI MAIL CÔNG TY (đè quy tắc "việc trong thư mặc định là của TÔI" ở trên):
+- QUY TẮC CHÍNH: một câu trong thư GỌI TÊN TÔI ({aliases}) và nhờ / giao / hỏi chính TÔI một việc cụ thể → TRÍCH
+  (assignee_is_me="yes", commitment="confirmed"), BẤT KỂ TÔI là người nhận chính, nhận chung hay chỉ được CC.
+  Vd "Anh Tín kiểm tra giúp em hạn mức trước 3h" → trích, dù TÔI chỉ được CC.
+- Khi KHÔNG có câu nào như vậy, xét dòng "[Người nhận: …]" ở đầu thư:
+  * "chỉ gửi riêng TÔI" → như chat riêng: lời nhờ / yêu cầu trong thư là của TÔI, không cần gọi tên.
+  * "gửi TÔI cùng N người khác", "gửi qua nhóm mail" → thư CHUNG: KHÔNG trích thông báo, quy định, kế hoạch, lời kêu gọi
+    chung ("Dear all", "Kính gửi các anh chị", "các phòng ban lưu ý", "đề nghị mọi người…").
+  * "TÔI chỉ được CC" → TÔI chỉ được báo để nắm: KHÔNG trích (kể cả "cc anh <tên TÔI> để nắm / để biết").
+  * Không có dòng "[Người nhận: …]" → xét như thư CHUNG, trừ khi lời chào rõ ràng gửi riêng TÔI (gọi đúng tên TÔI).
+- Việc giao cho người khác được nêu tên (vd "Lan chuẩn bị slide", "phòng KT xử lý") → không trích, kể cả khi lời chào có
+  tên TÔI.
+- Thông báo tự động gửi tới TÀI KHOẢN của TÔI (mật khẩu, tài khoản, phê duyệt đang chờ TÔI) vẫn áp dụng quy tắc email ở trên.
+"""
+
+
 @dataclass
 class ExtractionRun:
     extraction: Extraction
@@ -122,6 +141,8 @@ def build_prompt(*, block: Block, chat: dict[str, Any], me: MeProfile, contacts:
     is_email = chat.get("platform") in EMAIL_PLATFORMS
     if is_email:
         system += EMAIL_RULES
+    if chat.get("platform") == "work_mail":
+        system += WORK_MAIL_RULES.format(aliases=aliases)
     anchor = block.anchor_time.astimezone(tz)
     context_text, new_text = render(block, tz)
     chat_kind = "hộp thư email" if is_email else ("chat riêng" if chat.get("chat_type") == "dm" else "nhóm")

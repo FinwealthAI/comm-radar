@@ -562,3 +562,13 @@ def test_email_repeat_of_closed_task_is_not_a_new_task(db, settings):
     mail("3", "[Email: Gia hạn tên miền]\n\nTên miền sắp hết hạn, vui lòng gia hạn.", sender="billing@other.vn")
     res = run("Gia hạn tên miền sắp hết hạn", "Tên miền sắp hết hạn, vui lòng gia hạn.")
     assert len(res.notices) == 1 and res.notices[0].kind == "new"
+
+
+def test_work_mail_rules_only_for_company_mail():
+    block = Block(messages=[_row(1, "[Email: Báo cáo tuần] Dear all")], context=[])
+    for platform, has in (("work_mail", True), ("gmail", False), ("zalo", False)):
+        chat = {"platform": platform, "chat_id": "x", "chat_type": "group"}
+        system, _ = build_prompt(block=block, chat=chat, me=MeProfile(aliases=["Tín"]), contacts=[], open_tasks=[], tz=TZ)
+        assert ("RIÊNG VỚI MAIL CÔNG TY" in system) is has
+        if has:
+            assert '"Tín"' in system and "TÔI chỉ được CC" in system

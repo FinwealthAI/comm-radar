@@ -81,3 +81,46 @@ def test_phone_mail_endpoint(watched, svc):
         r = client.post("/internal/phone-mail", json={"body": ["mật khẩu"]}, headers=auth)
         assert r.status_code == 422 and "mật khẩu" not in r.text
     assert repo.get_chat(watched, "work_mail", CHAT_ID)["enabled"]
+
+
+# ---------------------------------------------------------------- người nhận: thư riêng / thư nhóm / chỉ CC
+
+ME = ["tin.ph@cty.vn"]
+ALIASES = ["Tín", "anh Tín"]
+
+
+def _mail(body="Dear all, tuần này nộp báo cáo trước thứ 6.", **kw):
+    return PhoneMail(sender="Sếp <boss@cty.vn>", subject="Báo cáo tuần", body=body, **kw)
+
+
+def _in(mail):
+    return to_incoming(mail, now=NOW, my_emails=ME, my_aliases=ALIASES)
+
+
+def test_direct_mail_kept_with_role_line():
+    out = _in(_mail(body="Em gửi giúp anh số liệu nhé.", to="Tín <Tin.PH@cty.vn>", cc="lan@cty.vn"))
+    assert out["text"].startswith("[Người nhận: chỉ gửi riêng TÔI]\n[Email: Báo cáo tuần]")
+
+
+@pytest.mark.parametrize("fields", [
+    {"to": "tin.ph@cty.vn, lan@cty.vn; hung@cty.vn"},     # gửi nhiều người
+    {"to": "lan@cty.vn", "cc": "tin.ph@cty.vn"},          # chỉ CC
+    {"to": "phong-kd@cty.vn", "cc": ""},                  # qua nhóm mail
+])
+def test_group_or_cc_without_my_name_is_skipped(fields):
+    assert _in(_mail(**fields)) is None
+
+
+def test_group_or_cc_naming_me_goes_to_llm_with_role():
+    cc = _in(_mail(body="Cc anh Tín duyệt giúp em hợp đồng này.", to="lan@cty.vn", cc="tin.ph@cty.vn"))
+    assert cc["text"].startswith("[Người nhận: TÔI chỉ được CC]")
+    group = _in(_mail(body="Tín gửi số liệu Q4 nhé.", to="tin.ph@cty.vn\nlan@cty.vn\nhung@cty.vn"))
+    assert group["text"].startswith("[Người nhận: gửi TÔI cùng 2 người khác]")
+    assert _in(_mail(body="Gửi Tíntín", to="list@cty.vn")) is None  # không khớp nửa chữ
+
+
+def test_unknown_recipients_fall_back_to_prompt():
+    assert not _in(_mail())["text"].startswith("[Người nhận")             # Phím tắt cũ: chưa gửi To
+    assert not _in(_mail(to="", cc=""))["text"].startswith("[Người nhận")  # gửi trường rỗng: không đoán
+    no_me = to_incoming(_mail(to="lan@cty.vn"), now=NOW, my_emails=[], my_aliases=ALIASES)
+    assert no_me is not None and not no_me["text"].startswith("[Người nhận")  # chưa khai me.emails

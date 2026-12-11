@@ -1,0 +1,41 @@
+# Mail công ty qua Phím tắt iPhone — thư TỰ VIẾT. Dòng "[Người nhận: …]" do phone_mail.py thêm khi Phím tắt gửi To/CC.
+# Thư nhóm / chỉ CC KHÔNG gọi tên TÔI đã bị phone_mail.py bỏ trước LLM; ở đây thử phần prompt (lớp thứ hai).
+# Mốc: Thứ Năm 03/12/2026.
+
+defaults:
+  date: "2026-12-03"
+  me: {aliases: ["Tín", "em Tín", "anh Tín"]}
+  chat: {platform: work_mail, id: "work_mail:inbox", name: Mail công ty, type: group, domain: other}
+
+cases:
+  - id: mail-rieng-giao-viec
+    note: Thư gửi riêng TÔI, không cần gọi tên
+    messages:
+      - {from: Trưởng phòng, at: "08:30", text: "[Người nhận: chỉ gửi riêng TÔI]\n[Email: Số liệu khách hàng Q4]\n\nEm tổng hợp giúp anh số liệu khách hàng mới Q4, gửi anh trước thứ 6 nhé."}
+    expect:
+      new: [{keywords: ["số liệu|khách hàng"], deadline: "2026-12-04"}]
+
+  - id: mail-nhom-thong-bao-chung
+    note: Thư nhóm không gọi tên (Phím tắt cũ, không có dòng người nhận)
+    messages:
+      - {from: Phòng Nhân sự, at: "09:00", text: "[Email: Cập nhật thông tin cá nhân]\n\nDear all,\nĐề nghị các anh chị cập nhật thông tin cá nhân trên hệ thống HRM trước ngày 10/12.\nTrân trọng."}
+    expect: {}
+
+  - id: mail-cc-de-nam
+    note: TÔI chỉ được CC để nắm, có nhắc tên nhưng không giao việc
+    messages:
+      - {from: Chị Lan, at: "10:15", text: "[Người nhận: TÔI chỉ được CC]\n[Email: Hợp đồng KH Minh Phát]\n\nAnh Hùng ơi, em gửi anh bản hợp đồng KH Minh Phát để anh ký trước thứ 2.\nCc anh Tín để nắm thông tin."}
+    expect: {}
+
+  - id: mail-cc-nho-duyet
+    note: TÔI được CC nhưng được gọi tên và nhờ việc
+    messages:
+      - {from: Chị Lan, at: "10:20", text: "[Người nhận: TÔI chỉ được CC]\n[Email: Hồ sơ mở TK margin]\n\nAnh Hùng, em gửi hồ sơ mở TK margin của khách.\nAnh Tín kiểm tra giúp em phần hạn mức trước 3h chiều nay nhé."}
+    expect:
+      new: [{keywords: ["hạn mức|margin"], deadline: "2026-12-03 15:00"}]
+
+  - id: mail-nhom-giao-nguoi-khac
+    note: Thư gửi nhiều người, có tên TÔI trong lời chào nhưng việc giao cho người khác
+    messages:
+      - {from: Giám đốc chi nhánh, at: "11:00", text: "[Người nhận: gửi TÔI cùng 5 người khác]\n[Email: Họp giao ban]\n\nChào Tín, Lan, Hùng và mọi người,\nLan chuẩn bị slide doanh số, Hùng gửi danh sách KH tiềm năng trước họp giao ban sáng mai."}
+    expect: {}
