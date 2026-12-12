@@ -27,12 +27,12 @@ def _write(tmp_path: Path, body: str) -> Path:
 
 
 CASES = """
-defaults: {date: "2026-12-03", me: {aliases: ["Tín"]}}
+defaults: {date: "2026-12-03", me: {aliases: ["Tài"]}}
 cases:
   - id: co-viec
     chat: {platform: zalo, id: u1, name: Anh Hùng, type: dm, domain: thp}
     messages:
-      - {from: Anh Hùng, at: "09:10", text: "Tín ơi gửi anh bảng lãi lỗ danh mục trước 3h chiều nay nhé"}
+      - {from: Anh Hùng, at: "09:10", text: "Tài ơi gửi anh bảng lãi lỗ danh mục trước 3h chiều nay nhé"}
     expect:
       new: [{keywords: ["lai lo|danh muc"], deadline: "2026-12-03 15:00", kind: requested}]
   - id: khong-viec
@@ -128,7 +128,7 @@ cases:
     open_tasks:
       - {ref: T1, title: "Đặt mua 2.000 HPG giá 26.5 cho chị Mai", deadline: "2026-12-03 15:00"}
     messages:
-      - {from: Chị Mai, at: "10:20", text: "Tín ơi lệnh HPG chị đổi thành 3.000 cổ giá 26.2 nhé"}
+      - {from: Chị Mai, at: "10:20", text: "Tài ơi lệnh HPG chị đổi thành 3.000 cổ giá 26.2 nhé"}
     expect:
       updated: [{task: T1, deadline: 2026-12-04 11:00, keywords: ["3.000", "26.2"]}]
 """

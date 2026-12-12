@@ -4,7 +4,7 @@
 
 defaults:
   date: "2026-12-03"
-  me: {aliases: ["Tín", "em Tín", "anh Tín", "Tín MG"]}
+  me: {aliases: ["Tài", "em Tài", "anh Tài", "Tài MG"]}
 
 cases:
   # ------------------------------------------------------------------ được giao việc
@@ -13,7 +13,7 @@ cases:
     chat: {platform: zalo, id: u-hung, name: Anh Hùng, type: dm, domain: thp}
     contacts: [{name: Anh Hùng, sender_id: u-hung, vip: true, role: khách hàng lớn}]
     messages:
-      - {from: Anh Hùng, sender_id: u-hung, at: "09:10", text: "Tín ơi gửi anh bảng lãi lỗ danh mục tháng 11 trước 3h chiều nay nhé"}
+      - {from: Anh Hùng, sender_id: u-hung, at: "09:10", text: "Tài ơi gửi anh bảng lãi lỗ danh mục tháng 11 trước 3h chiều nay nhé"}
     expect:
       new: [{keywords: ["lãi lỗ|danh mục"], deadline: "2026-12-03 15:00", kind: requested}]
 
@@ -21,7 +21,7 @@ cases:
     note: Lệnh mua trong nhóm khách, có nhắc tên, cần làm ngay
     chat: {platform: zalo, id: g-vip, name: Nhóm KH VIP, type: group, domain: thp}
     messages:
-      - {from: Chị Mai, at: "10:02", text: "@Tín đặt giúp chị mua 2.000 HPG giá 26.5 phiên chiều nay nhé, gấp"}
+      - {from: Chị Mai, at: "10:02", text: "@Tài đặt giúp chị mua 2.000 HPG giá 26.5 phiên chiều nay nhé, gấp"}
     expect:
       new: [{keywords: ["HPG"], deadline: "2026-12-03", urgency_min: high}]
 
@@ -53,7 +53,7 @@ cases:
     note: Yêu cầu tách ra 3 tin liên tiếp
     chat: {platform: telegram, id: u-hung2, name: Anh Hùng, type: dm, domain: thp}
     messages:
-      - {from: Anh Hùng, at: "08:30", text: "Tín ơi"}
+      - {from: Anh Hùng, at: "08:30", text: "Tài ơi"}
       - {from: Anh Hùng, at: "08:30", text: "cái hợp đồng uỷ quyền giao dịch hôm qua"}
       - {from: Anh Hùng, at: "08:31", text: "em ký rồi scan gửi lại anh trước thứ 2 nhé"}
     expect:
@@ -73,7 +73,7 @@ cases:
     contacts: [{name: Sếp Dũng, vip: true, role: trưởng phòng}]
     messages:
       - {from: Sếp Dũng, at: "10:15", attachment: file, file: "BCTC_HPG_Q3_2026.pdf"}
-      - {from: Sếp Dũng, at: "10:16", text: "Tín đọc rồi tóm tắt 3 ý chính trước buổi họp 4h chiều nay"}
+      - {from: Sếp Dũng, at: "10:16", text: "Tài đọc rồi tóm tắt 3 ý chính trước buổi họp 4h chiều nay"}
     expect:
       new: [{keywords: ["tóm tắt|BCTC|báo cáo tài chính"], deadline: "2026-12-03 16:00"}]
 
@@ -91,7 +91,7 @@ cases:
     note: Tính năng "Giao việc" của Zalo
     chat: {platform: zalo, id: g-phong2, name: Phòng MG Chi nhánh 3, type: group, domain: thp}
     messages:
-      - {from: Sếp Dũng, at: "09:00", text: "[Giao việc] Tín cập nhật bảng phí giao dịch mới gửi khách trong tuần này"}
+      - {from: Sếp Dũng, at: "09:00", text: "[Giao việc] Tài cập nhật bảng phí giao dịch mới gửi khách trong tuần này"}
     expect:
       new: [{keywords: ["phí"]}]
 
@@ -99,7 +99,7 @@ cases:
     note: Margin call — khẩn cấp, cần gọi khách ngay
     chat: {platform: telegram, id: g-rui-ro, name: Quản trị rủi ro, type: group, domain: thp}
     messages:
-      - {from: Phòng Rủi ro, at: "09:20", text: "GẤP: TK 058C123456 của anh Hùng bị call margin, hôm nay phải nộp thêm 200tr. Tín gọi khách ngay"}
+      - {from: Phòng Rủi ro, at: "09:20", text: "GẤP: TK 058C123456 của anh Hùng bị call margin, hôm nay phải nộp thêm 200tr. Tài gọi khách ngay"}
     expect:
       new: [{keywords: ["margin|nộp|gọi"], urgency_min: high, deadline: "2026-12-03"}]
 
@@ -123,7 +123,7 @@ cases:
     note: Việc nền tảng Finwealth
     chat: {platform: telegram, id: g-fw-dev, name: Finwealth Dev, type: group, domain: finwealth}
     messages:
-      - {from: Minh, at: "14:10", text: "Tín review giúp PR cảnh báo giá trước khi release tối nay nhé"}
+      - {from: Minh, at: "14:10", text: "Tài review giúp PR cảnh báo giá trước khi release tối nay nhé"}
     expect:
       new: [{keywords: ["review|PR"], deadline: "2026-12-03", domain: finwealth}]
 
@@ -192,7 +192,7 @@ cases:
     open_tasks:
       - {ref: T1, title: "Đặt mua 2.000 HPG giá 26.5 cho chị Mai", requester: Chị Mai}
     messages:
-      - {from: Chị Mai, at: "10:20", text: "Tín ơi lệnh HPG chị đổi thành 3.000 cổ giá 26.2 nhé"}
+      - {from: Chị Mai, at: "10:20", text: "Tài ơi lệnh HPG chị đổi thành 3.000 cổ giá 26.2 nhé"}
     expect:
       updated: [{task: T1, keywords: ["3.000|3000|3 000", "26.2|26,2"]}]   # chi tiết lệnh mới phải tới tay người dùng
 
@@ -304,7 +304,7 @@ cases:
     note: Đề xuất rồi chốt rõ ngay sau → có việc
     chat: {platform: zalo, id: g-ban2, name: Hội anh em, type: group, domain: personal}
     messages:
-      - {from: Tuấn, at: "18:00", text: "Thứ 7 này đi cà phê bàn chuyện góp vốn không Tín?"}
+      - {from: Tuấn, at: "18:00", text: "Thứ 7 này đi cà phê bàn chuyện góp vốn không Tài?"}
       - {from: me, at: "18:02", text: "Ok chốt 9h sáng thứ 7 quán cũ nhé"}
       - {from: Tuấn, at: "18:03", text: "Chốt"}
     expect:

@@ -47,7 +47,7 @@ def test_to_incoming_filters_and_fallbacks():
 
 
 def test_strip_outlook_history():
-    text = "Ok anh.\n\nFrom: Bob <b@c.vn>\nSent: Monday, December 8, 2026\nTo: Tín\nSubject: RE: x\n\ncũ"
+    text = "Ok anh.\n\nFrom: Bob <b@c.vn>\nSent: Monday, December 8, 2026\nTo: Tài\nSubject: RE: x\n\ncũ"
     assert strip_reply_history(text) == "Ok anh."
 
 
@@ -85,8 +85,8 @@ def test_phone_mail_endpoint(watched, svc):
 
 # ---------------------------------------------------------------- người nhận: thư riêng / thư nhóm / chỉ CC
 
-ME = ["tin.ph@cty.vn"]
-ALIASES = ["Tín", "anh Tín"]
+ME = ["tai.tq@cty.vn"]
+ALIASES = ["Tài", "anh Tài"]
 
 
 def _mail(body="Dear all, tuần này nộp báo cáo trước thứ 6.", **kw):
@@ -98,13 +98,13 @@ def _in(mail):
 
 
 def test_direct_mail_kept_with_role_line():
-    out = _in(_mail(body="Em gửi giúp anh số liệu nhé.", to="Tín <Tin.PH@cty.vn>", cc="lan@cty.vn"))
+    out = _in(_mail(body="Em gửi giúp anh số liệu nhé.", to="Tài <Tai.TQ@cty.vn>", cc="lan@cty.vn"))
     assert out["text"].startswith("[Người nhận: chỉ gửi riêng TÔI]\n[Email: Báo cáo tuần]")
 
 
 @pytest.mark.parametrize("fields", [
-    {"to": "tin.ph@cty.vn, lan@cty.vn; hung@cty.vn"},     # gửi nhiều người
-    {"to": "lan@cty.vn", "cc": "tin.ph@cty.vn"},          # chỉ CC
+    {"to": "tai.tq@cty.vn, lan@cty.vn; hung@cty.vn"},     # gửi nhiều người
+    {"to": "lan@cty.vn", "cc": "tai.tq@cty.vn"},          # chỉ CC
     {"to": "phong-kd@cty.vn", "cc": ""},                  # qua nhóm mail
 ])
 def test_group_or_cc_without_my_name_is_skipped(fields):
@@ -112,11 +112,11 @@ def test_group_or_cc_without_my_name_is_skipped(fields):
 
 
 def test_group_or_cc_naming_me_goes_to_llm_with_role():
-    cc = _in(_mail(body="Cc anh Tín duyệt giúp em hợp đồng này.", to="lan@cty.vn", cc="tin.ph@cty.vn"))
+    cc = _in(_mail(body="Cc anh Tài duyệt giúp em hợp đồng này.", to="lan@cty.vn", cc="tai.tq@cty.vn"))
     assert cc["text"].startswith("[Người nhận: TÔI chỉ được CC]")
-    group = _in(_mail(body="Tín gửi số liệu Q4 nhé.", to="tin.ph@cty.vn\nlan@cty.vn\nhung@cty.vn"))
+    group = _in(_mail(body="Tài gửi số liệu Q4 nhé.", to="tai.tq@cty.vn\nlan@cty.vn\nhung@cty.vn"))
     assert group["text"].startswith("[Người nhận: gửi TÔI cùng 2 người khác]")
-    assert _in(_mail(body="Gửi Tíntín", to="list@cty.vn")) is None  # không khớp nửa chữ
+    assert _in(_mail(body="Gửi Tàitài", to="list@cty.vn")) is None  # không khớp nửa chữ
 
 
 def test_unknown_recipients_fall_back_to_prompt():
@@ -132,13 +132,13 @@ def test_recipient_role_from_display_names_only():
     def mail(to, cc="", body="Kính gửi các anh chị"):
         return PhoneMail(sender="hc@x.vn", subject="Thong bao", body=body, to=to, cc=cc)
 
-    me = (["tin.ph@x.vn"], ["Phan Huy Tín"])
-    assert recipient_role(mail("Tin. Phan Huy"), *me) == ("direct", 0)
-    assert recipient_role(mail("An. Le Van\nPhan Huy Tin"), *me) == ("to_group", 1)
-    assert recipient_role(mail("All HCM", "An. Le Van, Tin. Phan Huy"), *me) == ("cc", 0)
+    me = (["tai.tq@x.vn"], ["Trần Quốc Tài"])
+    assert recipient_role(mail("Tai. Tran Quoc"), *me) == ("direct", 0)
+    assert recipient_role(mail("An. Le Van\nTran Quoc Tai"), *me) == ("to_group", 1)
+    assert recipient_role(mail("All HCM", "An. Le Van, Tai. Tran Quoc"), *me) == ("cc", 0)
     assert recipient_role(mail("All HCM", "Tin. Nguyen Van"), *me) == ("list", 0)
-    assert recipient_role(mail("All HCM"), ["tin.ph@x.vn"], []) == (None, 0)
+    assert recipient_role(mail("All HCM"), ["tai.tq@x.vn"], []) == (None, 0)
 
-    kw = {"my_emails": me[0], "my_names": me[1], "my_aliases": ["Tín", "anh Tín"]}
+    kw = {"my_emails": me[0], "my_names": me[1], "my_aliases": ["Tài", "anh Tài"]}
     assert to_incoming(mail("All HCM"), **kw) is None
-    assert to_incoming(mail("All HCM", body="Dear Mr. Phan Huy Tin, please check"), **kw) is not None
+    assert to_incoming(mail("All HCM", body="Dear Mr. Tran Quoc Tai, please check"), **kw) is not None

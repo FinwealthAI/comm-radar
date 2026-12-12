@@ -64,17 +64,17 @@ def table(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def pz(db, table) -> Pseudonymizer:
-    return Pseudonymizer(db, key=KEY, table_path=table, me_names=["Tín", "em Tín"])
+    return Pseudonymizer(db, key=KEY, table_path=table, me_names=["Tài", "em Tài"])
 
 
 # ------------------------------------------------------------------ lớp 1 + 2
 
 
 @pytest.mark.parametrize("raw, expected", [
-    ("a hùng gọi 0901234567 nhờ em Tín gửi báo cáo", f"a KH-A gọi [SĐT KH-A] nhờ {ME} gửi báo cáo"),
-    ("anh Hùng và chị Tín", f"KH-A và chị {ME}"),
+    ("a hùng gọi 0901234567 nhờ em Tài gửi báo cáo", f"a KH-A gọi [SĐT KH-A] nhờ {ME} gửi báo cáo"),
+    ("anh Hùng và chị Tài", f"KH-A và chị {ME}"),
     ("Nguyễn Văn Hùng hỏi sếp Dũng", "KH-A hỏi sếp Sếp-D"),
-    ("uy tín, tín dụng ổn, lan toả", "uy tín, tín dụng ổn, lan toả"),          # từ thường không bị che
+    ("tài khoản, tài chính ổn, lan toả", "tài khoản, tài chính ổn, lan toả"),          # từ thường không bị che
     ("mail HUNG@abc.vn hoặc x.y@gmail.com", "mail [EMAIL KH-A] hoặc [EMAIL]"),
     ("gọi +84 912 345 678 hoặc 0912.345.678", "gọi [SĐT] hoặc [SĐT]"),
     ("CCCD số 012345678901", "CCCD số [SỐ GIẤY TỜ]"),
@@ -134,17 +134,17 @@ def test_spans_not_in_text_and_aliases_are_ignored(pz, settings):
 
 
 def test_alias_declared_after_scan_is_kept(pz, settings, table):
-    """Đã dò xong (LLM coi "Sonic" là tên) rồi chủ mới khai báo Sonic là bí danh → bản đã lưu không còn thay Sonic."""
-    raw = "Mua sữa cho Sonic và Minh"
+    """Đã dò xong (LLM coi "Bin" là tên) rồi chủ mới khai báo Bin là bí danh → bản đã lưu không còn thay Bin."""
+    raw = "Mua sữa cho Bin và Minh"
     pz.field(raw)
-    asyncio.run(pz.scan_once(ner_llm(settings, {"Sonic": "person", "Minh": "person"})))
+    asyncio.run(pz.scan_once(ner_llm(settings, {"Bin": "person", "Minh": "person"})))
     ng_minh = pz.auto_alias("person", "Minh")
-    assert pz.safe(raw) == f"Mua sữa cho {pz.auto_alias('person', 'Sonic')} và {ng_minh}"
-    table.write_text(TABLE + "  - alias: Sonic\n", encoding="utf-8")
+    assert pz.safe(raw) == f"Mua sữa cho {pz.auto_alias('person', 'Bin')} và {ng_minh}"
+    table.write_text(TABLE + "  - alias: Bin\n", encoding="utf-8")
     import os
     os.utime(table, (os.stat(table).st_atime, os.stat(table).st_mtime + 5))
-    assert pz.safe(raw) == f"Mua sữa cho Sonic và {ng_minh}"
-    assert not pz._needs_scan("Sonic")
+    assert pz.safe(raw) == f"Mua sữa cho Bin và {ng_minh}"
+    assert not pz._needs_scan("Bin")
 
 
 def test_llm_skipping_an_item_retries_then_fails_closed(pz, settings):

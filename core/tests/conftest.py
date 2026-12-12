@@ -48,7 +48,7 @@ def db(tmp_path: Path):
 def watched(db):
     """DB có sẵn cấu hình: nhóm VIP (báo khẩn), DM tắt trích việc, một liên hệ VIP."""
     apply_config(db, {
-        "me": {"aliases": ["Tín", "em Tín"]},
+        "me": {"aliases": ["Tài", "em Tài"]},
         "chats": [{"platform": "telegram", "chat_id": "-100", "name": "Nhóm VIP", "urgent_alert": True},
                   {"platform": "telegram", "chat_id": "dm1", "name": "Chị Lan", "extract": False}],
         "contacts": [{"platform": "telegram", "sender_id": "u1", "name": "Anh Hùng", "vip": True}],

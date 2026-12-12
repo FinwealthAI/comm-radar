@@ -39,7 +39,7 @@ Báo cáo liệt kê từng ca và đầu ra JSON của LLM ở những ca chưa
 ```yaml
 defaults:                       # áp cho mọi ca trong file (ca có thể ghi đè)
   date: "2026-12-03"            # ngày của ca; "at: HH:MM" tính theo ngày này, giờ Việt Nam
-  me: {aliases: ["Tín", "em Tín"]}
+  me: {aliases: ["Tài", "em Tài"]}
 
 cases:
   - id: dm-bao-cao-truoc-3h     # duy nhất

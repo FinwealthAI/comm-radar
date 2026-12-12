@@ -28,7 +28,7 @@ def test_norm_and_jaccard():
 def test_llm_endpoint_must_be_private():
     assert is_private_endpoint("http://127.0.0.1:11434")
     assert is_private_endpoint("http://100.101.102.103:11434")       # Tailscale
-    assert is_private_endpoint("http://tinphan-pc.tail1234.ts.net:11434")
+    assert is_private_endpoint("http://may-nha.tail1234.ts.net:11434")
     assert is_private_endpoint("http://ollama:11434")                # dịch vụ docker compose
     assert is_private_endpoint("http://192.168.1.20:8080")
     assert not is_private_endpoint("https://api.anthropic.com")
@@ -97,7 +97,7 @@ def test_search_ignores_diacritics(db: Database):
 
 def test_apply_config_seed_then_overwrite(db: Database):
     data = {
-        "me": {"aliases": ["Tín", "em Tín"]},
+        "me": {"aliases": ["Tài", "em Tài"]},
         "chats": [{"platform": "telegram", "chat_id": "-100", "name": "VIP", "urgent_alert": True, "debounce_seconds": 30}],
         "contacts": [{"platform": "telegram", "sender_id": "9", "name": "Chị Lan", "vip": True}],
     }
@@ -109,7 +109,7 @@ def test_apply_config_seed_then_overwrite(db: Database):
     assert repo.get_chat(db, "telegram", "-100")["enabled"] == 0
     apply_config(db, data, overwrite=True)
     assert repo.get_chat(db, "telegram", "-100")["enabled"] == 1
-    assert me_profile(db).aliases == ["Tín", "em Tín"]
+    assert me_profile(db).aliases == ["Tài", "em Tài"]
     with pytest.raises(RadarConfigError):
         apply_config(db, {"chats": [{"platform": "signal", "chat_id": "x"}]})
 
@@ -181,9 +181,9 @@ def test_apply_config_null_ids_and_discovered_contacts(db: Database):
     apply_config(db, {"contacts": [{"platform": "telegram", "sender_id": "9", "vip": True, "role": "Sếp"}]})
     c = repo.get_contact(db, "telegram", "9")
     assert c["is_vip"] == 1 and c["role_note"] == "Sếp" and c["source"] == "config"
-    repo.kv_set(db, "me", {"aliases": ["Tín"], "note": ""})
+    repo.kv_set(db, "me", {"aliases": ["Tài"], "note": ""})
     apply_config(db, {})                                                # không có khoá "me" → giữ nguyên
-    assert me_profile(db).aliases == ["Tín"]
+    assert me_profile(db).aliases == ["Tài"]
 
 
 def test_nested_tx_savepoint(db: Database):

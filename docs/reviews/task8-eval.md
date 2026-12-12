@@ -66,4 +66,4 @@ Task **cần sửa** các lỗi vừa ở logic chấm (`merged` vs `updated`, k
 | G2 | Ghép tham lam có thể ghép sai khi từ khoá chồng nhau | Đúng | Đáp án nhiều từ khoá được ghép trước |
 | G3 | Lỗi đọc file / YAML văng traceback | Đúng | Gói thành `EvalError` → "Lỗi bộ ca: …" |
 
-Chưa chạy eval với LLM thật: máy đang code là laptop, không có LLM. Lệnh chạy trên tinphan-pc nằm ở `eval/README.md`.
+Chưa chạy eval với LLM thật: máy đang code là laptop, không có LLM. Lệnh chạy trên may-nha nằm ở `eval/README.md`.

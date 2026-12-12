@@ -288,7 +288,7 @@ def _run(db, settings, responses, chat_id="-100", **kw):
 
 
 def test_process_creates_task_and_marks_processed(watched, settings):
-    _feed(watched, settings, "Tín ơi", "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé")
+    _feed(watched, settings, "Tài ơi", "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé")
     seen: list = []
     llm = fake_llm(settings, [{"items": [_item(quote_ref=2, source_refs=[1, 2])]}], seen)
     chat = repo.get_chat(watched, "telegram", "-100")
@@ -301,7 +301,7 @@ def test_process_creates_task_and_marks_processed(watched, settings):
     assert ext is not None and ext["chat_id"] == "-100"            # việc trỏ về lượt trích sinh ra nó
     assert repo.queue_stats(watched)["pending"] == 0
     prompt = seen[0]["messages"][1]["content"]
-    assert '"Tín", "em Tín"' in seen[0]["messages"][0]["content"] and "#2 [" in prompt and "(VIP)" in prompt
+    assert '"Tài", "em Tài"' in seen[0]["messages"][0]["content"] and "#2 [" in prompt and "(VIP)" in prompt
     assert seen[0]["format"]["required"] == ["items"]
 
 
@@ -481,7 +481,7 @@ def test_openai_mode_and_missing_required_key_retry(settings):
 @pytest.mark.parametrize("commitment, kept", [("confirmed", True), ("proposal", False), ("done_in_chat", False),
                                                ("vague", False)])
 def test_only_confirmed_actionable_items_become_tasks(watched, settings, commitment, kept):
-    _feed(watched, settings, "Tín ơi", "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé")
+    _feed(watched, settings, "Tài ơi", "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé")
     result = _run(watched, settings, [{"items": [
         _item(commitment=commitment, quote_ref=2),
         _item(action="self_commitment", commitment=commitment, title="Giữ sức khoẻ", quote_ref=2),
@@ -568,7 +568,7 @@ def test_work_mail_rules_only_for_company_mail():
     block = Block(messages=[_row(1, "[Email: Báo cáo tuần] Dear all")], context=[])
     for platform, has in (("work_mail", True), ("gmail", False), ("zalo", False)):
         chat = {"platform": platform, "chat_id": "x", "chat_type": "group"}
-        system, _ = build_prompt(block=block, chat=chat, me=MeProfile(aliases=["Tín"]), contacts=[], open_tasks=[], tz=TZ)
+        system, _ = build_prompt(block=block, chat=chat, me=MeProfile(aliases=["Tài"]), contacts=[], open_tasks=[], tz=TZ)
         assert ("RIÊNG VỚI MAIL CÔNG TY" in system) is has
         if has:
-            assert '"Tín"' in system and "TÔI chỉ được CC" in system
+            assert '"Tài"' in system and "TÔI chỉ được CC" in system

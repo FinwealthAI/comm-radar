@@ -66,7 +66,7 @@ ROLE_LINE = {
 
 
 def _words(text: str) -> list[str]:
-    """Chữ thường, bỏ dấu: "Tin. Phan Huy" và "Phan Huy Tín" ra cùng một bộ từ."""
+    """Chữ thường, bỏ dấu: "Tai. Tran Quoc" và "Trần Quốc Tài" ra cùng một bộ từ."""
     plain = unicodedata.normalize("NFKD", text.casefold().replace("đ", "d"))
     return re.findall(r"\w+", "".join(c for c in plain if not unicodedata.combining(c)))
 
@@ -85,7 +85,7 @@ def _recipients(raw: str | None) -> list[str]:
 def recipient_role(mail: PhoneMail, my_emails: list[str], my_names: list[str] | None = None) -> tuple[str | None, int]:
     """(vai trò, số người nhận khác trong To). None = không biết (Phím tắt chưa gửi To, hoặc chưa khai email/họ tên)."""
     emails = {e.strip().lower() for e in my_emails if "@" in e}
-    names = [set(w) for n in my_names or [] if len(w := _words(n)) > 1]  # một chữ ("Tín") dễ trùng người khác
+    names = [set(w) for n in my_names or [] if len(w := _words(n)) > 1]  # một chữ ("Tài") dễ trùng người khác
     if mail.to is None:
         return None, 0
     to, cc = _recipients(mail.to), _recipients(mail.cc)
@@ -150,7 +150,7 @@ def to_incoming(mail: PhoneMail, *, now: datetime | None = None, my_emails: list
     role, others = recipient_role(mail, my_emails or [], my_names)
     if role in ("to_group", "cc", "list") and my_aliases:
         content = f"{subject}\n{body}"
-        plain = f" {' '.join(_words(content))} "  # họ tên đầy đủ viết không dấu: "Mr. Phan Huy Tin"
+        plain = f" {' '.join(_words(content))} "  # họ tên đầy đủ viết không dấu: "Mr. Tran Quoc Tai"
         full_name = any(len(w := _words(n)) > 1 and f" {' '.join(w)} " in plain for n in my_names or [])
         if not full_name and not mentions_me(content, my_aliases):
             return None

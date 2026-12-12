@@ -5,9 +5,9 @@ v4 phía sau giữ làm lịch sử. Chỗ nào v4 nói khác v5 thì **v5 thắ
 hướng A), dòng "Zalo: zlapi" và "LLM hai hướng" ở bảng mục 0, cron OpenClaw ở mục 5.4.
 
 Thay đổi so với v4:
-- LLM **chỉ chạy cục bộ** (Ollama trên tinphan-pc, hoặc máy khác trong LAN/Tailscale). Bỏ hướng A (cloud): code từ chối
+- LLM **chỉ chạy cục bộ** (Ollama trên may-nha, hoặc máy khác trong LAN/Tailscale). Bỏ hướng A (cloud): code từ chối
   mọi địa chỉ LLM công khai. Lý do: điều chủ lo nhất là gọi API đưa dữ liệu ra ngoài.
-- Mọi dự án mới chạy **trên tinphan-pc**, không lên VPS `finwealth-server`.
+- Mọi dự án mới chạy **trên may-nha**, không lên VPS `vps-chinh`.
 - Zalo dùng **zca-js** (không phải zlapi), có bù tin khi mất kết nối; WhatsApp dùng Baileys; thư viện chung `jscommon`.
 - central-brain đã thiết kế xong: bản tin bằng script (không dùng cron OpenClaw), guard chống đầu độc bộ nhớ, giới hạn IP
   ra bằng systemd, sandbox ẩn /home.
@@ -22,8 +22,8 @@ Thay đổi so với v4:
 
 | Hạng mục | Quyết định v5 |
 | :--- | :--- |
-| Máy | tinphan-pc (máy nhà), tạm thời; nâng cấp phần cứng sau. Không dùng VPS cho hệ mới |
-| LLM | Ollama `qwen3:14b` trên tinphan-pc (`127.0.0.1:11434`). comm-radar (`LLM_BASE_URL`) và central-brain (`BRIEFING_OLLAMA_URL`, provider OpenClaw) đều chặn địa chỉ công khai |
+| Máy | may-nha (máy nhà), tạm thời; nâng cấp phần cứng sau. Không dùng VPS cho hệ mới |
+| LLM | Ollama `qwen3:14b` trên may-nha (`127.0.0.1:11434`). comm-radar (`LLM_BASE_URL`) và central-brain (`BRIEFING_OLLAMA_URL`, provider OpenClaw) đều chặn địa chỉ công khai |
 | Truy cập từ xa | Tailscale. Không mở cổng ra Internet |
 | Dữ liệu | Toàn bộ trên máy; sao lưu mã hoá (age/gpg), bản trần chỉ nằm trong RAM (`/dev/shm`) |
 | Rủi ro pháp lý / CTCK | Chủ chấp nhận (2026-12-03) |
@@ -38,7 +38,7 @@ Thay đổi so với v4:
   không kéo lịch sử). Phần chung JS ở `connectors/jscommon`, Python ở `connectors/pycommon`.
 - `deploy/check_readonly.py`: kiểm tĩnh (danh sách cấm + danh sách cho phép) để connector không gọi được API ghi.
 - Eval: `eval/cases` (hội thoại tự viết, không dùng tin thật), runner chạy đúng pipeline thật trên DB tạm.
-- Triển khai: Docker Compose trên tinphan-pc (`deploy/README.md`), Ollama cài thẳng lên máy. Sao lưu hằng đêm
+- Triển khai: Docker Compose trên may-nha (`deploy/README.md`), Ollama cài thẳng lên máy. Sao lưu hằng đêm
   (`deploy/backup.sh`), deadman 5 phút (`deploy/deadman.sh`), khôi phục `deploy/restore.sh`.
 
 ### v5.3. central-brain = OpenClaw (repo `central-brain/`, Task 10)
@@ -57,11 +57,11 @@ Thay đổi so với v4:
 
 | Server | Nơi chạy | Token cho central-brain | Tool ghi |
 | :--- | :--- | :--- | :--- |
-| comm-radar | tinphan-pc `127.0.0.1:8710` | `MCP_READ_TOKEN` | không có |
+| comm-radar | may-nha `127.0.0.1:8710` | `MCP_READ_TOKEN` | không có |
 | finwealth (khách hàng, **không sửa**) | finwealth.vn | token `fwmcp_…` của chủ | không có (server chỉ đọc) |
 | private_finance (ví) | Tailscale `:8090` | token tạo **không** `--write` | chỉ hiện với token `--write`, và không bao giờ ở chế độ strict |
 | health_finwealth | Tailscale `:8765` | `MCP_READ_TOKEN` (khác `MCP_AUTH_TOKEN` đủ quyền) | không đăng ký cho token đọc |
-| thp | máy chủ sonic, Tailscale `:8770` | `THP_MCP_TOKEN` | không có; chỉ đọc file JSON tính sẵn |
+| thp | máy chủ vps-chinh, Tailscale `:8770` | `THP_MCP_TOKEN` | không có; chỉ đọc file JSON tính sẵn |
 
 Quy tắc: mọi tool đọc gắn `readOnlyHint=true`; client tự động chỉ nhận token đọc; `make tokens` của central-brain từ chối
 token nào thấy tool không gắn `readOnlyHint` hoặc có động từ ghi. OpenClaw còn chặn lớp 2 bằng `tools.deny` theo động từ
@@ -69,10 +69,10 @@ ghi (`*__set_*`, `*__propose_*`, …). private_finance: `tong_quan_tai_chinh` v�
 
 ### v5.5. Còn mở
 
-- Ollama/GPU và Node 24.22.1+ trên tinphan-pc; thử các bước T3–T14 trong `central-brain/HARDENING.md` trên máy thật.
+- Ollama/GPU và Node 24.22.1+ trên may-nha; thử các bước T3–T14 trong `central-brain/HARDENING.md` trên máy thật.
 - finwealth (zlapi, nhóm Zalo): chỉ xử lý tin cuối của mỗi đợt tin trong nhóm — lỗi của finwealth, chưa sửa (không
   thuộc phạm vi được sửa).
-- THP MCP: cần commit/push thp rồi bật tay trên sonic (`docker compose --profile mcp up -d --build thp_mcp`).
+- THP MCP: cần commit/push thp rồi bật tay trên vps-chinh (`docker compose --profile mcp up -d --build thp_mcp`).
 
 ---
 
@@ -93,9 +93,9 @@ ghi (`*__set_*`, `*__propose_*`, …). private_finance: `tong_quan_tai_chinh` v�
 
 ## 1. Hạ tầng & nơi triển khai
 
-### 1.1. Hiện trạng VPS `finwealth-server` (đo ngày 2026-12-03)
+### 1.1. Hiện trạng VPS `vps-chinh` (đo ngày 2026-12-03)
 
-Đây là VPS thuê ở trung tâm dữ liệu (IP `14.225.205.103`, Tailscale `sonic`), không phải máy ở nhà.
+Đây là VPS thuê ở trung tâm dữ liệu (IP `203.0.113.10`, Tailscale `vps-chinh`), không phải máy ở nhà.
 
 | Tài nguyên | Giá trị |
 | :--- | :--- |
@@ -111,7 +111,7 @@ RAM theo dự án (ước tính từ RSS):
 | finwealth | gunicorn ×4, celery worker ×3 + beat, job theo lịch (vd `sync_nominal_prices` ~400 MB khi chạy), `zalo_listener` | ~1.7–2.1 GB |
 | PostgreSQL 16 + Redis + Memcached | chủ yếu phục vụ finwealth | ~0.6 GB |
 | private_finance | Firefly core, MariaDB, wallet_ui, wallet_mcp, cron | ~0.6 GB |
-| linhtrang_bridal (+ staging) | gunicorn | ~0.46 GB |
+| web-khach-hang (+ staging) | gunicorn | ~0.46 GB |
 | thp | dashboard (uvicorn + container); job chụp báo cáo hằng ngày tăng thêm khi chạy | ~0.2 GB |
 | Antigravity hub / language server | công cụ dev từ xa | ~0.2 GB |
 | health_finwealth | web | ~25 MB |
@@ -163,7 +163,7 @@ Hai máy giám sát chéo: VPS kiểm tra heartbeat của Home box và ngược 
 
 ### 1.5. Việc cần làm trên VPS
 
-- Mở MCP `private_finance` (hiện `127.0.0.1:8082`) và MCP `health_finwealth` trên IP Tailscale `100.106.119.10`, **không** public. Theo cách thp dashboard đang bind `100.106.119.10:8080`.
+- Mở MCP `private_finance` (hiện `127.0.0.1:8082`) và MCP `health_finwealth` trên IP Tailscale `100.64.0.10`, **không** public. Theo cách thp dashboard đang bind `100.64.0.10:8080`.
 - Thêm chế độ token chỉ đọc cho MCP `health_finwealth` (hiện có tool ghi `set_nutrition`).
 
 ---
@@ -192,7 +192,7 @@ flowchart TB
         LLMB["LLM riêng (hướng B)<br/>Ollama / llama.cpp, GPU"]
     end
 
-    subgraph VPS["VPS finwealth-server (Tailscale)"]
+    subgraph VPS["VPS vps-chinh (Tailscale)"]
         PF["private_finance MCP"]
         HF["health_finwealth MCP"]
         FW["finwealth /api/mcp"]
@@ -342,7 +342,7 @@ central-brain/
 | Server | Endpoint (từ Home box qua Tailscale) | Token | Tool cho phép |
 | :--- | :--- | :--- | :--- |
 | finwealth | `/api/mcp` | `fwmcp_…` (server vốn chỉ đọc) | `get_finwealth_briefs`, `get_market_evaluation`, `get_watchlist`, `get_portfolio_overview`, `get_portfolio_health`, `get_market_news` |
-| private_finance | `100.106.119.10:8082/mcp` (cần mở, mục 1.5) | `mcp-admin.js token --email … --privacy strict` (không `--write`) | `tong_quan_tai_chinh`, `chi_tieu_thang`, `sap_den_han`, `kiem_tra_the_tin_dung`, `quy_khan_cap_va_no` |
+| private_finance | `100.64.0.10:8082/mcp` (cần mở, mục 1.5) | `mcp-admin.js token --email … --privacy strict` (không `--write`) | `tong_quan_tai_chinh`, `chi_tieu_thang`, `sap_den_han`, `kiem_tra_the_tin_dung`, `quy_khan_cap_va_no` |
 | health_finwealth | IP Tailscale VPS (cần mở) | token chỉ đọc (cần thêm, mục 1.5) | `list_family_members`, `get_health_overview`, `get_records` |
 | comm-radar | `127.0.0.1` trên Home box | token đọc | 4 tool đọc |
 | thp | IP Tailscale VPS | Bearer | lịch "Trợ lý danh mục", tổng quan danh mục, cổ tức sắp tới |
@@ -389,7 +389,7 @@ Agent chỉ tạo bản nháp (`draft`); spoke tự gửi nút xác nhận qua b
   - GPU NVIDIA ≥ 16 GB VRAM (đủ cho model 8–14B nén 4-bit); 24 GB nếu muốn model ~30B.
   - Hoặc Mac Apple Silicon ≥ 32 GB unified memory: êm, ít điện, nhưng xử lý prompt chậm hơn GPU NVIDIA.
   - RAM hệ thống ≥ 32 GB (để chạy cùng comm-radar và OpenClaw), SSD ≥ 1 TB, UPS.
-  - Kiểm tra trước máy đang có (`tinphan-pc`, `desktop-fbnue02`) xem GPU loại gì.
+  - Kiểm tra trước máy đang có (`may-nha`, `may-phu`) xem GPU loại gì.
 - **Phần mềm**:
   - Ollama hoặc `llama.cpp` server, bind IP Tailscale của Home box.
   - Structured output qua JSON schema (`format` của Ollama, hoặc grammar của llama.cpp).
@@ -468,7 +468,7 @@ Nếu Home box chưa sẵn sàng ở tuần 3: tạm chạy comm-radar core + Te
 | Vấn đề | Kết quả |
 | :--- | :--- |
 | Pháp lý / quy định CTCK | Người dùng chấp nhận rủi ro; bỏ khỏi rào chắn. Kiểm soát dữ liệu ra cloud bằng `llm_route` |
-| VPS dùng IP gia đình hay datacenter | Datacenter (`14.225.205.103`) → connector chạy trên Home box |
+| VPS dùng IP gia đình hay datacenter | Datacenter (`203.0.113.10`) → connector chạy trên Home box |
 | VPS có đủ cho hệ mới | Không (mục 1.2) → Home box; chỉ comm-radar core + Telethon được tạm chạy trên VPS |
 | Cổng `private_finance` (8090 hay 8082) | 8082 (`MCP_PUBLIC_URL` mặc định của `mcp-admin.js`); cần mở thêm trên IP Tailscale |
 | `private_finance` có token chỉ đọc không | Có (`mcp-admin.js token` không kèm `--write`, `--privacy strict`) |
@@ -479,7 +479,7 @@ Nếu Home box chưa sẵn sàng ở tuần 3: tạm chạy comm-radar core + Te
 ### Cần bạn trả lời
 1. `zalo_listener` của finwealth đang đăng nhập **tài khoản Zalo nào**: tài khoản cá nhân dùng làm việc, hay tài khoản phụ để thu thập nhóm?
 2. Bạn có dùng Zalo Web trên trình duyệt không?
-3. Home box: dùng `tinphan-pc` / `desktop-fbnue02` (GPU gì?) hay mua máy mới?
+3. Home box: dùng `may-nha` / `may-phu` (GPU gì?) hay mua máy mới?
 4. Nhà cung cấp cloud cho hướng A, và kết quả xác minh điều khoản lưu dữ liệu (G1).
 
 ### Xác minh trong lúc làm

@@ -4,7 +4,7 @@
 
 defaults:
   date: "2026-12-03"
-  me: {aliases: ["Tín", "em Tín", "anh Tín"]}
+  me: {aliases: ["Tài", "em Tài", "anh Tài"]}
   chat: {platform: work_mail, id: "work_mail:inbox", name: Mail công ty, type: group, domain: other}
 
 cases:
@@ -24,18 +24,18 @@ cases:
   - id: mail-cc-de-nam
     note: TÔI chỉ được CC để nắm, có nhắc tên nhưng không giao việc
     messages:
-      - {from: Chị Lan, at: "10:15", text: "[Người nhận: TÔI chỉ được CC]\n[Email: Hợp đồng KH Minh Phát]\n\nAnh Hùng ơi, em gửi anh bản hợp đồng KH Minh Phát để anh ký trước thứ 2.\nCc anh Tín để nắm thông tin."}
+      - {from: Chị Lan, at: "10:15", text: "[Người nhận: TÔI chỉ được CC]\n[Email: Hợp đồng KH Minh Phát]\n\nAnh Hùng ơi, em gửi anh bản hợp đồng KH Minh Phát để anh ký trước thứ 2.\nCc anh Tài để nắm thông tin."}
     expect: {}
 
   - id: mail-cc-nho-duyet
     note: TÔI được CC nhưng được gọi tên và nhờ việc
     messages:
-      - {from: Chị Lan, at: "10:20", text: "[Người nhận: TÔI chỉ được CC]\n[Email: Hồ sơ mở TK margin]\n\nAnh Hùng, em gửi hồ sơ mở TK margin của khách.\nAnh Tín kiểm tra giúp em phần hạn mức trước 3h chiều nay nhé."}
+      - {from: Chị Lan, at: "10:20", text: "[Người nhận: TÔI chỉ được CC]\n[Email: Hồ sơ mở TK margin]\n\nAnh Hùng, em gửi hồ sơ mở TK margin của khách.\nAnh Tài kiểm tra giúp em phần hạn mức trước 3h chiều nay nhé."}
     expect:
       new: [{keywords: ["hạn mức|margin"], deadline: "2026-12-03 15:00"}]
 
   - id: mail-nhom-giao-nguoi-khac
     note: Thư gửi nhiều người, có tên TÔI trong lời chào nhưng việc giao cho người khác
     messages:
-      - {from: Giám đốc chi nhánh, at: "11:00", text: "[Người nhận: gửi TÔI cùng 5 người khác]\n[Email: Họp giao ban]\n\nChào Tín, Lan, Hùng và mọi người,\nLan chuẩn bị slide doanh số, Hùng gửi danh sách KH tiềm năng trước họp giao ban sáng mai."}
+      - {from: Giám đốc chi nhánh, at: "11:00", text: "[Người nhận: gửi TÔI cùng 5 người khác]\n[Email: Họp giao ban]\n\nChào Tài, Lan, Hùng và mọi người,\nLan chuẩn bị slide doanh số, Hùng gửi danh sách KH tiềm năng trước họp giao ban sáng mai."}
     expect: {}

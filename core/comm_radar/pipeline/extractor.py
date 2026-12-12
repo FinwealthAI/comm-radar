@@ -92,7 +92,7 @@ WORK_MAIL_RULES = """
 RIÊNG VỚI MAIL CÔNG TY (đè quy tắc "việc trong thư mặc định là của TÔI" ở trên):
 - QUY TẮC CHÍNH: một câu trong thư GỌI TÊN TÔI ({aliases}) và nhờ / giao / hỏi chính TÔI một việc cụ thể → TRÍCH
   (assignee_is_me="yes", commitment="confirmed"), BẤT KỂ TÔI là người nhận chính, nhận chung hay chỉ được CC.
-  Vd "Anh Tín kiểm tra giúp em hạn mức trước 3h" → trích, dù TÔI chỉ được CC.
+  Vd "Anh Tài kiểm tra giúp em hạn mức trước 3h" → trích, dù TÔI chỉ được CC.
 - Khi KHÔNG có câu nào như vậy, xét dòng "[Người nhận: …]" ở đầu thư:
   * "chỉ gửi riêng TÔI" → như chat riêng: lời nhờ / yêu cầu trong thư là của TÔI, không cần gọi tên.
   * "gửi TÔI cùng N người khác", "gửi qua nhóm mail" → thư CHUNG: KHÔNG trích thông báo, quy định, kế hoạch, lời kêu gọi
