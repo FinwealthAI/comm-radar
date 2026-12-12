@@ -17,8 +17,8 @@
 #   emails  (tuỳ chọn) → [EMAIL KH-A]. Email khác → [EMAIL].
 #
 # Tên của bạn (me.aliases trong radar.yaml) tự thành "TÔI" nếu bảng không khai.
-# Tên LLM trên máy tìm thấy mà bảng chưa có → bí danh tự sinh NG-xxxxx (người) / TC-xxxxx (tổ chức).
-# Xem danh sách: trang /aliases › "Tên chưa có bí danh" — bấm "Đặt bí danh" để thêm.
+# Tên không có trong bảng (và không phải tên của bạn) được gửi nguyên văn. LLM trên máy ghi lại các tên đó:
+# trang /aliases › "Tên chưa có bí danh" — bấm "Đặt bí danh" để thêm.
 entries:
   - alias: Boss
     names: ["Nam", "anh Nam", "em Nam"]

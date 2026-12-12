@@ -62,7 +62,10 @@ Không viết chú thích cùng dòng với giá trị: compose coi `KEY=   # gh
 `config/radar.yaml`: khai tên gọi của bạn ở `me.aliases`. Chat id chưa biết thì cứ để trống, chat sẽ hiện ở web UI.
 `config/aliases.yaml` (tuỳ chọn): bảng tên thật → bí danh soạn sẵn. Lần chạy đầu comm-radar chép nó vào DB rồi thôi đọc
 file. Từ đó thêm, sửa, xoá bí danh ở trang web **`/aliases`** (menu Thêm › Bí danh). Không có file thì mở trang đó, thêm
-bí danh hoặc bấm "Dùng bảng này"; trước khi bảng được dùng, central-brain chặn gửi model vì chưa có bảng.
+bí danh. Thứ tự che tên ở mọi dự án: bảng chung → bí danh riêng của dự án (comm-radar: tên trong `me.aliases` →
+"TÔI") → **tên không có bí danh được gửi nguyên văn** tới AI đám mây. SĐT, email, số tài khoản, địa chỉ vẫn được che.
+Riêng khi `config/aliases.yaml` lỗi cú pháp và bạn chưa sửa bảng ở `/aliases`, các dự án khác giữ bản cũ (central-brain
+chưa có bản nào thì chặn gửi model) cho tới khi bạn sửa file hoặc lưu bảng.
 
 **Chuyển bí danh cũ của ví / health vào bảng chung:** mở `/aliases` › "Nhập danh sách có sẵn", dán nguyên giá trị
 `MCP_MEMBER_ALIASES` của từng dự án (dạng `Tên=Bí danh,Tên=Bí danh`). Mục trùng được gộp, không ghi đè, không mất mục nào;

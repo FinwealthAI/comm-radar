@@ -15,9 +15,10 @@ Code không chứa tên, số điện thoại, chat id, máy chủ hay khoá c�
 | `config/aliases.yaml` | `config/aliases.example.yaml` | (tuỳ chọn) Bảng bí danh cũ: lần chạy đầu được chép vào DB rồi thôi đọc. Từ đó sửa bí danh ở trang web `/aliases` |
 
 **Bảng bí danh chung.** comm-radar giữ một bảng tên thật → bí danh dùng chung cho cả 4 dự án, lưu trong DB (đã mã hoá),
-sửa ở trang web `/aliases` (đăng nhập như các trang khác). Tên có bí danh được che bằng bí danh đó ở mọi dự án; tên không
-có bí danh thì ở comm-radar vẫn che bằng bí danh tự sinh `NG-…`, còn ở dự án khác đi nguyên văn, nên trang có mục
-"Tên chưa có bí danh" lấy từ tin gần đây. Các dự án khác kéo bảng qua `GET /internal/aliases` (central-brain dùng
+sửa ở trang web `/aliases` (đăng nhập như các trang khác). Thứ tự che tên giống nhau ở mọi dự án: 1) bảng chung này; 2) không có trong
+bảng thì bí danh riêng của dự án đó (comm-radar: tên của bạn trong `me.aliases` → "TÔI"; ví, health:
+`MCP_MEMBER_ALIASES`); 3) không ai đặt bí danh thì tên đi **nguyên văn** tới AI đám mây. SĐT, email, số tài khoản, địa chỉ
+vẫn được che. Trang có mục "Tên chưa có bí danh" lấy từ tin gần đây để bạn đặt thêm. Các dự án khác kéo bảng qua `GET /internal/aliases` (central-brain dùng
 `NAMES_TOKEN`, ví và health dùng `ALIASES_READ_TOKEN` chỉ đọc), giữ bản sao khi comm-radar tắt, không đọc thẳng DB.
 
 ```bash

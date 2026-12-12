@@ -113,10 +113,12 @@ def test_unscanned_text_is_never_returned(pz, settings):
     llm = ner_llm(settings, {"Thảo": "person", "Tiệm Vàng Kim Hoa": "org", "12 Lê Lợi": "address"})
     assert asyncio.run(pz.scan_once(llm)) == 1
     out = pz.safe(raw)
-    assert out is not None and "Thảo" not in out and "Kim Hoa" not in out and "Lê Lợi" not in out
+    # tên chưa có bí danh giữ nguyên (thứ tự: bảng chung → TÔI → tên thật); địa chỉ vẫn che
+    assert out == "chị Thảo bên Tiệm Vàng Kim Hoa, [ĐỊA CHỈ] nhờ gửi hợp đồng"
     ng, tc = pz.auto_alias("person", "Thảo"), pz.auto_alias("org", "Tiệm Vàng Kim Hoa")
-    assert out == f"chị {ng} bên {tc}, [ĐỊA CHỈ] nhờ gửi hợp đồng"
     assert re.fullmatch(r"NG-[A-Z2-7]{5}", ng)
+    # tên dò được vẫn ghi lại (mã nội bộ) để trang /aliases gợi ý đặt bí danh
+    assert {r["name"] for r in pz.db.all("SELECT name FROM pii_aliases")} == {"Thảo", "Tiệm Vàng Kim Hoa"}
     # bí danh tự sinh cố định theo khoá, cùng một người dù có/không có xưng hô
     assert pz.auto_alias("person", "chị Thảo") == ng
     assert Pseudonymizer(pz.db, key="z" * 32, table_path=pz.table_path).auto_alias("person", "Thảo") != ng
@@ -130,7 +132,7 @@ def test_spans_not_in_text_and_aliases_are_ignored(pz, settings):
     llm = ner_llm(settings, {"Minh": "person", "KH-A": "person", "Sếp-D": "person", "Người lạ": "person"})
     asyncio.run(pz.scan_once(llm))
     out = pz.safe(raw)
-    assert out == f"KH-A hỏi Boss về báo cáo của {pz.auto_alias('person', 'Minh')}"
+    assert out == "KH-A hỏi Boss về báo cáo của Minh"
 
 
 def test_alias_declared_after_scan_is_kept(pz, settings, table):
@@ -138,12 +140,11 @@ def test_alias_declared_after_scan_is_kept(pz, settings, table):
     raw = "Mua sữa cho Bin và Minh"
     pz.field(raw)
     asyncio.run(pz.scan_once(ner_llm(settings, {"Bin": "person", "Minh": "person"})))
-    ng_minh = pz.auto_alias("person", "Minh")
-    assert pz.safe(raw) == f"Mua sữa cho {pz.auto_alias('person', 'Bin')} và {ng_minh}"
+    assert pz.safe(raw) == "Mua sữa cho Bin và Minh"
     table.write_text(TABLE + "  - alias: Bin\n", encoding="utf-8")
     import os
     os.utime(table, (os.stat(table).st_atime, os.stat(table).st_mtime + 5))
-    assert pz.safe(raw) == f"Mua sữa cho Bin và {ng_minh}"
+    assert pz.safe(raw) == "Mua sữa cho Bin và Minh"
     assert not pz._needs_scan("Bin")
 
 

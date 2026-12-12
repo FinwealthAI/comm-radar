@@ -102,3 +102,30 @@ def test_unaliased_names_from_recent_data(db):
     assert sorted(names) == ["Thảo", "chị Lan"]
     store.ignore("Lan")
     assert [u["name"] for u in store.unaliased()] == ["Thảo"]
+
+
+def test_precedence_shared_table_then_own_rules(db):
+    """Thứ tự che tên: 1) bảng bí danh chung; 2) không có trong bảng thì bí danh riêng của comm-radar (tên của chủ → TÔI);
+    3) không ai đặt bí danh → tên thật (kể cả khi LLM trên máy dò ra là tên người). SĐT, địa chỉ vẫn che."""
+    store = AliasStore(db)
+    pz = Pseudonymizer(db, key=KEY, store=store, me_names=["Tài"])
+    assert pz.deterministic("Tài gặp anh Hùng") == "TÔI gặp anh Hùng"         # quy tắc riêng: tên chủ → TÔI
+    store.save({"alias": "Sếp-T", "names": "Tài"})
+    assert pz.deterministic("Tài gặp anh Hùng") == "Sếp-T gặp anh Hùng"       # bảng chung thắng quy tắc riêng
+    assert pz._apply_spans("anh Hùng ở 12 Lê Lợi", [{"text": "anh Hùng", "kind": "person"},
+                                                    {"text": "12 Lê Lợi", "kind": "address"}]) == "anh Hùng ở [ĐỊA CHỈ]"
+    assert pz.deterministic("Hùng gọi 0912345678") == "Hùng gọi [SĐT]"
+    store.save({"alias": "KH-A", "names": "Hùng"})
+    assert pz.deterministic("Tài gặp anh Hùng") == "Sếp-T gặp anh KH-A"
+
+
+def test_bad_old_yaml_keeps_receivers_on_old_copy(db, tmp_path):
+    """Bảng rỗng là bảng thật (gửi tên nguyên văn), TRỪ KHI file bí danh cũ của chủ chưa chép được vì lỗi cú pháp."""
+    store = AliasStore(db)
+    missing = tmp_path / "khong-co.yaml"
+    assert not store.import_pending(missing)
+    bad = tmp_path / "aliases.yaml"
+    bad.write_text("entries: [", encoding="utf-8")
+    assert store.import_pending(bad)
+    store.save({"alias": "KH-A", "names": "Hùng"})  # chủ sửa bảng ở /aliases: từ đây dùng bảng trong DB
+    assert not store.import_pending(bad)

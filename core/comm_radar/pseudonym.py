@@ -1,11 +1,14 @@
 """Ẩn danh dữ liệu TRƯỚC khi ra MCP: central-brain có thể gửi kết quả tool lên LLM đám mây (Gemini).
 
-Ba lớp, theo thứ tự:
-1. Bảng bí danh CHUNG do chủ soạn ở trang /aliases (alias_store.py, dùng chung với central-brain, ví, health): tên /
-   cách gọi, SĐT, email → bí danh cố định. Tên của chủ (`me.aliases` trong radar.yaml) → "TÔI" nếu bảng không có.
-2. Mẫu cố định: SĐT, email, số CCCD/CMND/hộ chiếu, số tài khoản (theo từ khoá đứng ngay trước).
-3. LLM CỤC BỘ dò phần còn sót (tên người, tổ chức nhỏ, địa chỉ). Chạy NỀN trong engine, kết quả lưu theo hash của văn
-   bản sau lớp 1+2; lúc MCP được gọi chỉ tra bảng nên không chờ LLM.
+Thứ tự che TÊN (giống cả 4 dự án): 1) bảng bí danh CHUNG do chủ soạn ở trang /aliases (alias_store.py, dùng chung với
+central-brain, ví, health); 2) không có trong bảng thì bí danh riêng của comm-radar: tên của chủ (`me.aliases` trong
+radar.yaml) → "TÔI"; 3) không ai đặt bí danh → giữ TÊN THẬT (chủ chọn vậy; tên đó đi tới LLM trên mây).
+
+Các lớp che KHÁC vẫn giữ:
+- Mẫu cố định: SĐT, email, số CCCD/CMND/hộ chiếu, số tài khoản (theo từ khoá đứng ngay trước).
+- LLM CỤC BỘ dò địa chỉ → [ĐỊA CHỈ], và ghi lại tên người/tổ chức chưa có bí danh để trang /aliases gợi ý (KHÔNG thay
+  tên đó trong kết quả). Chạy NỀN trong engine, kết quả lưu theo hash của văn bản sau lớp bảng + mẫu; lúc MCP được gọi
+  chỉ tra bảng nên không chờ LLM.
 
 Fail closed: văn bản chưa dò xong hoặc dò lỗi → trả `PENDING`/`FAILED`, KHÔNG BAO GIỜ trả bản gốc.
 """
@@ -254,6 +257,8 @@ class Pseudonymizer:
         return hashlib.sha256(text.encode()).hexdigest()
 
     def auto_alias(self, kind: str, name: str) -> str:
+        """Mã nội bộ NG-/TC- cho một tên chưa có bí danh: khoá dòng gợi ý ở /aliases và để hiểu mã đã phát ra trước đây.
+        KHÔNG còn dùng để thay tên trong kết quả MCP."""
         prefix = {"person": "NG", "org": "TC"}[kind]
         digest = hmac.new(self._key, f"{kind}:{norm(_strip_honorific(name))}".encode(), hashlib.sha256).digest()
         return f"{prefix}-{base64.b32encode(digest[:5]).decode()[:5]}"
@@ -266,9 +271,7 @@ class Pseudonymizer:
                 continue  # bí danh khai báo SAU lần dò vẫn được giữ nguyên
             if kind == "address":
                 repl[span] = "[ĐỊA CHỈ]"
-            else:
-                core = _strip_honorific(span)
-                repl[core] = self.auto_alias(kind, core)
+            # tên người / tổ chức chưa có bí danh: giữ nguyên (thứ tự: bảng chung → TÔI → tên thật)
         for span in sorted(repl, key=len, reverse=True):
             text = re.sub(rf"(?<![\w]){re.escape(span)}(?![\w])", repl[span], text)
         return text
