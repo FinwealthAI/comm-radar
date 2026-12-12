@@ -574,6 +574,13 @@ def enqueue(db: Database, kind: str, *, task_id: int | None = None, urgent: bool
     )
 
 
+def skip_bot_outbox(db: Database) -> int:
+    """Không có Radar Bot: tin chờ gửi Bot sẽ không bao giờ đi (central-brain là nơi báo, đọc qua MCP) → đánh dấu
+    'skipped' để không dồn mãi. Lời nhắc iPhone (đi dịch vụ phone của central-brain) giữ nguyên."""
+    return db.execute("UPDATE outbox SET state = 'skipped', sent_at = ? WHERE state = 'pending' AND kind != ?",
+                      (iso(utcnow()), IPHONE_KIND))
+
+
 def due_outbox(db: Database, now: datetime, limit: int = 20, *, iphone: bool = False) -> list[Row]:
     """iphone=False: tin Radar Bot; True: chỉ lời nhắc iPhone. Hai vòng gửi riêng, lỗi bên này không chặn bên kia."""
     return db.all(
