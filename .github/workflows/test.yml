@@ -1,0 +1,43 @@
+# Chạy test mỗi lần push và mở pull request. Chỉ báo kết quả: muốn chặn merge khi đỏ thì bật branch protection.
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -c core/constraints.txt -e 'core[dev]'
+      - run: python -m pytest -q
+        working-directory: core
+  connectors-py:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -c core/constraints.txt pytest -e connectors/pycommon -e connectors/telegram -e connectors/gmail -e connectors/viber
+      - run: python -m pytest -q
+        working-directory: connectors
+  connectors-js:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [connectors/jscommon, connectors/whatsapp, connectors/zalo]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi
+        working-directory: ${{ matrix.dir }}
+      - run: npm test --silent
+        working-directory: ${{ matrix.dir }}
