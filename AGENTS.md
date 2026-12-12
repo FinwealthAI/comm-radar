@@ -26,7 +26,7 @@ Thay vào đó:
 
 ## Chỉ nói chuyện với dự án khác qua API / MCP
 
-Bốn dự án (central-brain, comm-radar, private_finance / Ví, health_finwealth) là các thành phần riêng. Một thành phần
+Bốn dự án (central-brain, comm-radar, home-wallet / Ví (trước là private_finance), health_finwealth) là các thành phần riêng. Một thành phần
 chỉ lấy hay gửi dữ liệu của thành phần khác qua API / MCP mà bên kia mở ra, có token riêng và quyền tối thiểu.
 KHÔNG mở DB, file cấu hình, thư mục dữ liệu hay volume của dự án khác, kể cả chỉ đọc, kể cả làm "đường dự phòng".
 Cần dữ liệu mà bên kia chưa có API: thêm API bên đó (chỉ đọc, đúng phạm vi cần) rồi gọi, không đọc thẳng file.
