@@ -5,7 +5,9 @@
 - POST /internal/phone-mail {"sender","subject","body","date"} — Bearer PHONE_MAIL_TOKEN (trống = tắt).
   Phím tắt iPhone đẩy từng thư công ty; chỉ ghi được vào chat work_mail, không đọc được gì.
 - POST /internal/alias-names {"aliases": ["NG-…"]} → {"names": {"NG-…": "tên"}} — Bearer NAMES_TOKEN (trống = tắt).
-  Chỉ cho alias-guard (central-brain) đổi bí danh tự sinh về tên trong tin GỬI CHỦ; không liệt kê toàn bảng.
+  Chỉ cho alias-guard (central-brain) đổi bí danh tự sinh về tên trong tin GỬI CHỦ; không liệt kê toàn bảng tự sinh.
+- GET /internal/aliases → {"entries": [...]} — Bearer NAMES_TOKEN. Bảng bí danh do chủ soạn (config/aliases.yaml),
+  đã kiểm cú pháp, cho central-brain chép về bản riêng của nó: central-brain không đọc thẳng file của comm-radar.
 - GET  /healthz            200 {"ok": true} | 503 — không lộ dữ liệu (cho deadman.sh/uptime check)
 """
 
@@ -18,6 +20,7 @@ import re
 from collections import Counter
 from collections.abc import Callable
 
+import yaml
 from pydantic import ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -29,6 +32,7 @@ from .db import Database
 from .ingest import ingest
 from .models import ConnectorStatus, IncomingBatch, IncomingMessage
 from .phone_mail import PhoneMail, recipient_role, to_incoming
+from .pseudonym import AliasTableError, load_alias_table
 from .radar_config import me_profile
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
@@ -158,6 +162,26 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
             names = {r["alias"]: r["name"] for r in rows}  # nhiều tên cùng bí danh: lấy tên gặp gần nhất
         return JSONResponse({"names": names})
 
+    async def get_aliases(request: Request) -> JSONResponse:
+        if not bearer_ok(request.headers.get("authorization"), settings.names_token):
+            return unauthorized()
+        path = settings.aliases_file
+        if not path.exists():  # bên nhận phải giữ bản cũ / chặn gửi model, không coi là bảng rỗng
+            return JSONResponse({"error": "no_table", "message": "comm-radar chưa có config/aliases.yaml"}, status_code=404)
+        try:
+            entries = load_alias_table(path)
+            raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (AliasTableError, yaml.YAMLError) as e:
+            log.warning("bảng bí danh lỗi: %s", type(e).__name__)
+            return JSONResponse({"error": "invalid_table", "message": "config/aliases.yaml của comm-radar đang lỗi cú pháp"},
+                                status_code=503)
+        # "display" (tên hiển thị trong tin gửi chủ) chỉ central-brain dùng; comm-radar giữ nguyên để chuyển tiếp
+        display = {str(r.get("alias") or "").strip(): str(r.get("display") or "").strip()
+                   for r in raw.get("entries") or [] if isinstance(r, dict)}
+        return JSONResponse({"entries": [{"alias": e.alias, "names": e.names, "phones": e.phones, "emails": e.emails,
+                                          **({"display": display[e.alias]} if display.get(e.alias) else {})}
+                                         for e in entries]})
+
     async def healthz(request: Request) -> JSONResponse:
         ok = is_alive()
         return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
@@ -167,5 +191,6 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         Route("/internal/status", post_status, methods=["POST"]),
         Route("/internal/phone-mail", post_phone_mail, methods=["POST"]),
         Route("/internal/alias-names", post_alias_names, methods=["POST"]),
+        Route("/internal/aliases", get_aliases, methods=["GET"]),
         Route("/healthz", healthz, methods=["GET"]),
     ]

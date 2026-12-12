@@ -12,7 +12,7 @@ Code không chứa tên, số điện thoại, chat id, máy chủ hay khoá c�
 |---|---|---|
 | `.env` | `.env.example` | Khoá, token, mật khẩu web, IP/tên máy (Tailscale), LLM cục bộ, bot Telegram, Gmail, sao lưu |
 | `config/radar.yaml` | `config/radar.example.yaml` | Bạn là ai (`me.aliases`), chat và liên hệ được theo dõi, nhà đầu tư chỉ đạo mua (tuỳ chọn) |
-| `config/aliases.yaml` | `config/aliases.example.yaml` | Bảng bí danh tên thật → bí danh trước khi dữ liệu ra MCP |
+| `config/aliases.yaml` | `config/aliases.example.yaml` | Bảng bí danh tên thật → bí danh trước khi dữ liệu ra MCP; central-brain chép về qua `GET /internal/aliases` (token `NAMES_TOKEN`), không đọc thẳng file này |
 
 ```bash
 cp .env.example .env && chmod 600 .env

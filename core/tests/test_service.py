@@ -124,6 +124,31 @@ def test_alias_names_lookup(watched, svc):
             create_app(dataclasses.replace(svc, names_token=bad), db=watched, llm=fake_llm(svc, []), run_engine=False)
 
 
+def test_alias_table_for_central_brain(watched, svc):
+    """central-brain chép bảng bí danh qua API (GET /internal/aliases), không đọc thẳng config/aliases.yaml."""
+    on = dataclasses.replace(svc, names_token=NAMES)
+    app = create_app(on, db=watched, llm=fake_llm(on, []), bot_client=FakeTelegram().client(), run_engine=False)
+    auth = {"authorization": f"Bearer {NAMES}"}
+    with TestClient(app) as client:
+        if svc.aliases_file.exists():
+            svc.aliases_file.unlink()
+        assert client.get("/internal/aliases", headers=auth).status_code == 404  # chưa có bảng: không trả bảng rỗng
+        svc.aliases_file.write_text('entries:\n  - {alias: KH-A, names: ["Anh Hùng"], phones: ["0901234567"]}\n'
+                                    '  - {alias: Boss, names: ["anh Nam"], display: "Nam"}\n', encoding="utf-8")
+        for tok in ("", INTERNAL, MCP_TOKEN):
+            assert client.get("/internal/aliases", headers={"authorization": f"Bearer {tok}"}).status_code == 401
+        r = client.get("/internal/aliases", headers=auth)
+        assert r.status_code == 200
+        assert r.json() == {"entries": [{"alias": "KH-A", "names": ["Anh Hùng"], "phones": ["0901234567"], "emails": []},
+                                        {"alias": "Boss", "names": ["anh Nam"], "phones": [], "emails": [], "display": "Nam"}]}
+        svc.aliases_file.write_text("entries: [ {alias: ", encoding="utf-8")
+        bad = client.get("/internal/aliases", headers=auth)
+        assert bad.status_code == 503 and "Anh" not in bad.text
+    off = create_app(svc, db=watched, llm=fake_llm(svc, []), bot_client=FakeTelegram().client(), run_engine=False)
+    with TestClient(off) as client:  # không đặt NAMES_TOKEN = tắt
+        assert client.get("/internal/aliases", headers=auth).status_code == 401
+
+
 def _rpc(client, method, params=None, token=MCP_TOKEN, headers=HOST):
     return client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
                        headers={**headers, "authorization": f"Bearer {token}",
