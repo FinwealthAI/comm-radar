@@ -161,7 +161,7 @@ Trang web **Thêm → Nhắc tin chưa trả lời**: chọn người hoặc cha
 định 10, mỗi mục đặt riêng được). Theo dõi một người thì tính tin của người đó ở mọi chat có họ; theo dõi một chat thì tính
 tin của bất kỳ ai trong chat. central-brain đọc qua MCP `get_contact_activity` và nhắn nhắc. Chỉ đếm giờ, không dùng AI.
 
-Chưa lưu trang này lần nào thì vẫn dùng `watched_contacts` trong `radar.yaml` (hoặc người chỉ đạo mua) như trước. Bấm
+Chưa lưu trang này lần nào thì vẫn dùng `watched_contacts` trong `radar.yaml` như trước. Bấm
 Lưu một lần là chép danh sách đó sang cài đặt trên web, từ đó sửa trên web.
 
 ## 7. Sự cố hay gặp
