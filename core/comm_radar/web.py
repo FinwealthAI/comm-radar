@@ -35,7 +35,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import approval, repo
+from . import approval, contacts as reply_watch, repo
 from . import feedback as fb
 from .alias_store import AliasStore
 from .actions import ACTIONS, DISMISS_REASONS, FEEDBACK, STATUS_LABEL, apply_task_action, visible_actions
@@ -857,6 +857,44 @@ class Web:
         return self.done(request, "/settings/approval", f"Đã lưu: {approval.MODE_LABEL[policy.mode]}. Áp cho việc mới "
                          "từ giờ, việc đang chờ duyệt giữ nguyên.")
 
+    # ------------------------------------------------------------------ nhắc tin chưa trả lời (contacts.py)
+    async def replies_page(self, request: Request) -> Response:
+        watch, saved = reply_watch.load(self.db)
+        watched = {x for t in watch["targets"] if t["type"] == "contact" for x in t["senders"]}
+        watched_chats = {(t["platform"], t["chat_id"]) for t in watch["targets"] if t["type"] == "chat"}
+        people = [c for c in repo.list_contacts(self.db) if f"{c['platform']}:{c['sender_id']}" not in watched][:200]
+        chats = [c for c in repo.list_chats(self.db)
+                 if c["enabled"] and (c["platform"], c["chat_id"]) not in watched_chats][:200]
+        return self.render(request, "replies.html", watch=watch, saved=saved, contacts=people, chats=chats,
+                           nav="more", autoreload=False)
+
+    async def replies_save(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        current, _saved = reply_watch.load(self.db)
+        targets = []
+        for i, t in enumerate(current["targets"]):
+            if data.get(f"t{i}") == "1":
+                targets.append({**t, "minutes": data.get(f"tm{i}", "")})
+        by_id = {c["id"]: c for c in repo.list_contacts(self.db)}
+        for key in data:
+            if key.startswith("c") and key[1:].isdigit() and data[key] == "1" and int(key[1:]) in by_id:
+                c = by_id[int(key[1:])]
+                targets.append({"type": "contact", "name": c["person_name"] or c["display_name"] or c["sender_id"],
+                                "senders": [f"{c['platform']}:{c['sender_id']}"]})
+        chats = {c["id"]: c for c in repo.list_chats(self.db)}
+        for key in data:
+            if key.startswith("h") and key[1:].isdigit() and data[key] == "1" and int(key[1:]) in chats:
+                c = chats[int(key[1:])]
+                targets.append({"type": "chat", "platform": c["platform"], "chat_id": c["chat_id"],
+                                "name": c["chat_name"] or c["chat_id"]})
+        watch = reply_watch.save(self.db, {"enabled": data.get("enabled") == "1", "minutes": data.get("minutes", ""),
+                                           "targets": targets})
+        msg = (f"Đã lưu: theo dõi {len(watch['targets'])} mục, nhắc sau {watch['minutes']} phút" if watch["enabled"]
+               else "Đã tắt nhắc tin chưa trả lời")
+        return self.done(request, "/settings/replies", msg)
+
     async def auto_log(self, request: Request) -> Response:
         return self.render(request, "auto_log.html", rows=approval.auto_log(self.db),
                            handoff_label=approval.HANDOFF_LABEL, nav="more", autoreload=False)
@@ -940,6 +978,8 @@ class Web:
             Route("/extractions/export.jsonl", self.extractions_export),
             Route("/settings/approval", self.approval_page, methods=["GET"]),
             Route("/settings/approval", self.approval_save, methods=["POST"]),
+            Route("/settings/replies", self.replies_page, methods=["GET"]),
+            Route("/settings/replies", self.replies_save, methods=["POST"]),
             Route("/auto-log", self.auto_log),
             Route("/feedback", self.feedback),
             Route("/feedback/eval-cases.yaml", self.feedback_export),

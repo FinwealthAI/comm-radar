@@ -315,3 +315,21 @@ def test_iphone_settings_manual_auto_and_due_only(watched, settings):
     t5 = _candidate(watched, deadline_at="2026-12-20T10:00:00+00:00")
     approval.auto_accept(watched, s, t5, d)
     assert repo.get_task(watched, t5)["status"] == "open" and not repo.iphone_queued(watched, t5)
+
+
+def test_record_only_tasks_are_not_handed_off():
+    p = approval.Policy(mode="auto", handoff=True)
+    d = approval.decide(p, _t(assist="record"), mcp_visible=True)
+    assert d.auto and d.handoff_kind is None and "chỉ ghi lịch" in d.reason
+    assert approval.decide(p, _t(assist="prepare"), mcp_visible=True).handoff_kind == "prep"
+    assert approval.decide(p, _t(), mcp_visible=True).handoff_kind == "prep"         # việc cũ chưa có trường này
+
+
+def test_extraction_assist_field():
+    from comm_radar.models import ExtractedItem, extraction_json_schema
+    base = {"action": "new_task", "title": "Gửi báo cáo"}
+    assert ExtractedItem(**base).assist == "prepare"
+    assert ExtractedItem(**base, assist="record").assist == "record"
+    assert ExtractedItem(**base, assist="lung tung").assist == "prepare"
+    item = extraction_json_schema()["properties"]["items"]["items"]
+    assert "assist" in item["required"] and item["properties"]["assist"]["enum"] == ["prepare", "record"]

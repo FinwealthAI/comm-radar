@@ -317,6 +317,7 @@ def apply_extraction(db: Database, settings: Settings, *, chat: dict[str, Any], 
             "deadline_at": deadline,
             "urgency": item.urgency,
             "confidence": item.confidence,
+            "assist": item.assist,
             "domain_tag": item.domain_tag if item.domain_tag != "other" else (chat.get("default_domain_tag") or "other"),
             "source_message_ids": msg_ids,
         })

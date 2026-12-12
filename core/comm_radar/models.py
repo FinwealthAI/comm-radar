@@ -77,6 +77,10 @@ DomainTag = Literal["thp", "finwealth", "private_finance", "health", "personal",
 #   done_in_chat đã làm xong ngay trong hội thoại (gửi luôn, trả lời luôn)
 #   vague        lời dặn/chúc/nhắc chung chung, không có hành động cụ thể ("ráng giữ sức khoẻ nha")
 Commitment = Literal["confirmed", "proposal", "done_in_chat", "vague"]
+# assist: TÔI có cần trợ lý (central-brain qua OpenClaw) chuẩn bị giúp không
+#   prepare  trợ lý chuẩn bị được: soạn tin trả lời / gửi (chủ duyệt rồi mới gửi), tra cứu, soạn tài liệu, báo cáo
+#   record   chỉ cần ghi lịch / lời nhắc: TÔI tự làm (đi họp, gặp, gọi, việc tay, mua đồ)
+Assist = Literal["prepare", "record"]
 URGENCY_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 
@@ -96,6 +100,7 @@ class ExtractedItem(BaseModel):
     source_refs: list[int] = Field(default_factory=list)
     domain_tag: DomainTag = "other"
     matched_task_id: int | None = None
+    assist: Assist = "prepare"           # model cũ không trả trường này: giữ cách cũ (giao trợ lý nếu bật)
 
     @field_validator("title", "requester", "exact_quote", mode="before")
     @classmethod
@@ -103,6 +108,11 @@ class ExtractedItem(BaseModel):
         # model local hay trích dài: cắt bớt thay vì vứt cả kết quả
         limits = {"title": 300, "requester": 120, "exact_quote": 600}
         return "" if v is None else str(v)[: limits[info.field_name]]
+
+    @field_validator("assist", mode="before")
+    @classmethod
+    def _assist(cls, v):
+        return v if v in Assist.__args__ else "prepare"
 
     @field_validator("confidence", mode="before")
     @classmethod
@@ -137,10 +147,11 @@ def extraction_json_schema() -> dict:
             "source_refs": {"type": "array", "items": {"type": "integer"}},
             "domain_tag": {"type": "string", "enum": list(DomainTag.__args__)},
             "matched_task_id": {"type": ["integer", "null"]},
+            "assist": {"type": "string", "enum": list(Assist.__args__)},
         },
         "required": [
             "action", "commitment", "title", "requester", "assignee_is_me", "deadline", "urgency", "confidence",
-            "exact_quote", "quote_ref", "source_refs", "domain_tag", "matched_task_id",
+            "exact_quote", "quote_ref", "source_refs", "domain_tag", "matched_task_id", "assist",
         ],
         "additionalProperties": False,
     }

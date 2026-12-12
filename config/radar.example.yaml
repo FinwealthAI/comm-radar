@@ -23,6 +23,6 @@ contacts:
 # msup_directive_senders: ["whatsapp:84900000001@s.whatsapp.net"]   # mã người gửi trên nền tảng (không theo tên)
 # trade_directive_investor: "Ms Lan"     # tên nhà đầu tư: dùng trong prompt và làm tên người liên hệ mặc định
 # trade_directive_portfolio: "msup"      # mã kế hoạch ghi kèm mỗi chỉ đạo (central-brain/THP đọc theo mã này)
-# watched_contacts:                      # người cần theo dõi nhịp trả lời (mặc định = người chỉ đạo ở trên)
+# watched_contacts:                      # cách cũ: người cần theo dõi nhịp trả lời; nay chọn trên web › Nhắc tin chưa trả lời
 #   - name: "Ms Lan"
 #     senders: ["whatsapp:84900000001@s.whatsapp.net"]

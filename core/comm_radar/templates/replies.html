@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Nhắc tin chưa trả lời · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Nhắc tin chưa trả lời{% endblock %}
+{% block sub %}<div class="sub">{% if watch.enabled %}{{ watch.targets|length }} mục · {{ watch.minutes }} phút{% else %}Đang tắt{% endif %}{% if not saved %} · đang theo radar.yaml{% endif %}</div>{% endblock %}
+{% block body %}
+<p class="banner info">Chọn người hoặc chat cần trả lời nhanh. Tin của họ chờ bạn quá số phút đặt ở đây thì central-brain
+nhắn nhắc bạn (chỉ đếm giờ, không đọc nội dung bằng AI, không trả lời thay bạn). Theo dõi một <b>người</b>: tính tin của
+người đó ở mọi chat có họ. Theo dõi một <b>chat</b>: tính tin của bất kỳ ai trong chat.</p>
+{% if not saved and watch.targets %}<p class="small muted">Danh sách dưới đây lấy từ radar.yaml. Bấm Lưu một lần là chép
+sang cài đặt này, từ đó sửa ở đây.</p>{% endif %}
+<form method="post" action="/settings/replies" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="card-body fields">
+    <label class="switch-row"><span class="grow">Bật nhắc tin chưa trả lời</span>
+      <input class="switch" type="checkbox" name="enabled" value="1" {% if watch.enabled %}checked{% endif %}></label>
+    <label class="field"><span>Chờ quá bao nhiêu phút thì nhắc <span class="muted">(chung, mỗi mục có thể đặt riêng)</span></span>
+      <input name="minutes" inputmode="numeric" value="{{ watch.minutes }}"></label>
+  </div>
+  <div class="card-body fields">
+    <p class="small muted"><b>Đang theo dõi</b> ({{ watch.targets|length }}). Bỏ chọn để thôi theo dõi.</p>
+    {% for t in watch.targets %}
+    <label class="switch-row"><span class="grow">{{ t.name or t.chat_id }}<span class="desc">{% if t.type == 'chat' %}Chat · {{ t.platform|platform }}{% else %}Người · {{ t.senders|length }} tài khoản{% endif %}</span></span>
+      <input class="switch" type="checkbox" name="t{{ loop.index0 }}" value="1" checked></label>
+    <label class="field"><span>Phút riêng cho mục này <span class="muted">(trống = theo mức chung)</span></span>
+      <input name="tm{{ loop.index0 }}" inputmode="numeric" value="{{ t.minutes or '' }}"></label>
+    {% else %}
+    <p class="small muted">Chưa theo dõi ai.</p>
+    {% endfor %}
+  </div>
+  <details class="more">
+    <summary>Thêm người ({{ contacts|length }})</summary>
+    <div class="card-body fields">
+      {% for c in contacts %}
+      <label class="switch-row"><span class="grow">{{ c.person_name or c.display_name or c.sender_id }}{% if c.is_vip %} ★{% endif %}<span class="desc">{{ c.platform|platform }}{% if c.role_note %} · {{ c.role_note }}{% endif %}</span></span>
+        <input class="switch" type="checkbox" name="c{{ c.id }}" value="1"></label>
+      {% else %}<p class="small muted">Chưa có người liên hệ nào.</p>{% endfor %}
+    </div>
+  </details>
+  <details class="more">
+    <summary>Thêm chat ({{ chats|length }})</summary>
+    <div class="card-body fields">
+      {% for ch in chats %}
+      <label class="switch-row"><span class="grow">{{ ch.chat_name or ch.chat_id }}<span class="desc">{{ ch.platform|platform }} · {{ 'nhóm' if ch.chat_type == 'group' else 'riêng' }}</span></span>
+        <input class="switch" type="checkbox" name="h{{ ch.id }}" value="1"></label>
+      {% else %}<p class="small muted">Chưa có chat nào đang bật.</p>{% endfor %}
+    </div>
+  </details>
+  <div class="actions"><button class="btn primary">Lưu</button></div>
+</form>
+<p class="small muted">Tên ở đây là tên bạn đặt trong Người liên hệ / Chat; central-brain thấy tên người như bạn đặt, nên
+đặt bí danh nếu không muốn tên thật đi qua MCP.</p>
+{% endblock %}

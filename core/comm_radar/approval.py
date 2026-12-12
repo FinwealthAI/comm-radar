@@ -154,9 +154,11 @@ def decide(policy: Policy, task: dict[str, Any], *, mcp_visible: bool) -> Decisi
     if mode == "auto_high" and conf < policy.min_confidence:
         return no(f"độ tin cậy {conf:.2f} < {policy.min_confidence:.2f}")
     handoff_kind = None
-    if policy.handoff and mcp_visible:
+    record_only = task.get("assist") == "record"
+    if policy.handoff and mcp_visible and not record_only:
         handoff_kind = "draft" if risk == "send" else "prep"
-    return Decision(True, f"{MODE_LABEL[mode].lower()} · độ tin cậy {conf:.2f}", mode, risk, handoff_kind)
+    reason = f"{MODE_LABEL[mode].lower()} · độ tin cậy {conf:.2f}" + (" · chỉ ghi lịch" if record_only else "")
+    return Decision(True, reason, mode, risk, handoff_kind)
 
 
 def auto_accept(db: Database, settings: Settings, task_id: int, decision: Decision) -> bool:

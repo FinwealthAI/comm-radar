@@ -13,6 +13,7 @@
       {% if task.feedback %}<span class="pill{{ " ok" if task.feedback in ("accepted", "done_already") else " bad" }}">phản hồi: {{ feedback_label.get(task.feedback, task.feedback) }}</span>{% endif %}
       {% if task.kind == 'self_commitment' %}<span class="pill">tự hứa</span>{% endif %}
       {% if task.assignee_uncertain %}<span class="pill warn">chưa chắc giao bạn</span>{% endif %}
+      <span class="pill">{{ "nhờ trợ lý chuẩn bị" if (task.assist or "prepare") == "prepare" else "chỉ ghi lịch" }}</span>
       <span class="pill{{ ' warn' if task.confidence < 0.6 else ' ok' }}">tin cậy {{ (task.confidence * 100)|round|int }}%</span>
     </div>
     <h2 class="task-title">{{ task.title }}</h2>
