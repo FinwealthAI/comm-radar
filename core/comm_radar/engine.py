@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import iphone, repo
+from . import classifier, iphone, repo
 from .bot import RadarBot
 from .config import Settings, batch_limit
 from .db import Database
@@ -65,6 +65,7 @@ class EngineState:
     llm_backoff_until: datetime | None = None
     llm_alerted: bool = False
     processing: str | None = None
+    classifier_error: str = ""            # bộ phân loại chạy thử (classifier.py); trống = ổn hoặc tắt
 
 
 class Engine:
@@ -316,6 +317,28 @@ class Engine:
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 300)
 
+    async def _classifier_loop(self, backend: classifier.Backend) -> None:
+        """Chạy thử bộ phân loại song song: chỉ ghi điểm. Thiếu gói thì tắt hẳn (không báo lỗi mỗi 30 giây và không làm
+        core thành 'không khoẻ'); lỗi khác thì chờ lâu hơn rồi thử lại."""
+        log.info("Bộ phân loại chạy thử: bật (model %s)", backend.name)
+        while True:
+            try:
+                n = await classifier.scan_once(self.db, backend)
+            except asyncio.CancelledError:
+                raise
+            except ImportError as exc:
+                log.warning("Bộ phân loại: chưa cài gói (%s) — build lại với WITH_CLASSIFIER=1; tắt bộ phân loại",
+                            type(exc).__name__)
+                self.state.classifier_error = "chưa cài gói"
+                await asyncio.Event().wait()   # giữ task sống để healthy() không báo lỗi
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Bộ phân loại lỗi %s", type(exc).__name__)
+                self.state.classifier_error = type(exc).__name__
+                await asyncio.sleep(300)
+                continue
+            self.state.classifier_error = ""
+            await asyncio.sleep(5 if n else 30)
+
     def start(self) -> list[asyncio.Task]:
         self._tasks = [
             asyncio.create_task(self._loop("sweep", self.settings.sweep_interval_s, self.sweep_once), name="sweep"),
@@ -325,6 +348,9 @@ class Engine:
             client = httpx.AsyncClient(timeout=15, trust_env=False)  # chỉ gọi 127.0.0.1, không qua proxy
             self._tasks.append(asyncio.create_task(
                 self._loop("iphone", 5, lambda: iphone.drain(self.db, self.settings, client)), name="iphone"))
+        backend = classifier.backend_from(self.settings)
+        if backend is not None:
+            self._tasks.append(asyncio.create_task(self._classifier_loop(backend), name="classifier"))
         if self.bot is not None:
             self._tasks += [
                 asyncio.create_task(self._loop("outbox", 5, self.bot.drain), name="outbox"),

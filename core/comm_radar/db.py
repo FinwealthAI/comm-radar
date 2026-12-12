@@ -230,6 +230,20 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE tasks ADD COLUMN assist TEXT NOT NULL DEFAULT 'prepare';
     """,
+    # 11: bộ phân loại chạy thử song song (classifier.py): chỉ ghi điểm, không đổi việc.
+    """
+    CREATE TABLE classifier_scores (
+        task_id INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+        model TEXT NOT NULL,
+        is_task REAL,
+        urgent REAL,
+        top_kind TEXT,
+        top_score REAL,
+        kinds TEXT NOT NULL DEFAULT '{}',
+        error TEXT NOT NULL DEFAULT '',
+        at TEXT NOT NULL
+    );
+    """,
 ]
 
 

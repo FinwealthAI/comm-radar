@@ -35,7 +35,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import approval, contacts as reply_watch, repo
+from . import approval, classifier, contacts as reply_watch, repo
 from . import feedback as fb
 from .alias_store import AliasStore
 from .actions import ACTIONS, DISMISS_REASONS, FEEDBACK, STATUS_LABEL, apply_task_action, visible_actions
@@ -825,6 +825,13 @@ class Web:
         return Response(text, media_type="application/x-yaml; charset=utf-8",
                         headers={"content-disposition": f'attachment; filename="comm-radar-feedback-{days}d.yaml"'})
 
+    # ------------------------------------------------------------------ bộ phân loại chạy thử (classifier.py)
+    async def classifier_page(self, request: Request) -> Response:
+        days = self._days(request)
+        return self.render(request, "classifier.html", r=classifier.report(self.db, days), st=classifier.status(self.db),
+                           model=self.settings.classifier_model, kind_label=classifier.KIND_LABEL, nav="more",
+                           autoreload=False)
+
     # ------------------------------------------------------------------ chế độ duyệt (approval.py)
     async def approval_page(self, request: Request) -> Response:
         policy = approval.load(self.db, self.settings)
@@ -982,6 +989,7 @@ class Web:
             Route("/settings/replies", self.replies_save, methods=["POST"]),
             Route("/auto-log", self.auto_log),
             Route("/feedback", self.feedback),
+            Route("/classifier", self.classifier_page),
             Route("/feedback/eval-cases.yaml", self.feedback_export),
             Mount("/static", StaticFiles(directory=str(HERE / "static")), name="static"),
         ]
