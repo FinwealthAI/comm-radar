@@ -16,7 +16,7 @@ from ..models import URGENCY_ORDER, ExtractedItem, Extraction
 from ..util import iso, jaccard, norm, utcnow
 from .context import Block
 
-NoticeKind = Literal["new", "updated", "likely_done", "follow_up"]
+NoticeKind = Literal["new", "auto", "updated", "likely_done", "follow_up"]  # auto = việc mới đã tự nhận
 
 
 @dataclass

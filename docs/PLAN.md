@@ -301,7 +301,7 @@ Connector không chạm DB, chỉ POST `NormalizedMessage` vào `core`.
 - `llm_usage`: token và độ trễ theo ngày/provider
 
 ### 4.5. MCP `/mcp`
-- **Token đọc** (cấp cho OpenClaw): `list_tasks`, `get_pending_requests`, `search_recent_discussions`, `get_radar_health`.
+- **Token đọc** (cấp cho OpenClaw): `list_tasks`, `get_pending_requests`, `search_recent_discussions`, `get_radar_health`, `list_handoff_tasks` (việc tự nhận chờ central-brain chuẩn bị). Báo tiến độ dùng token riêng `HANDOFF_TOKEN` qua `POST /internal/handoff/{id}`, chỉ đổi trạng thái giao việc, không đổi trạng thái việc.
 - `update_task_status` chỉ ở token ghi.
 - Kết quả tìm kiếm bọc nhãn "nội dung không tin cậy".
 

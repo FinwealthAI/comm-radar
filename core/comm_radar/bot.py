@@ -28,13 +28,14 @@ from .util import parse_iso, utcnow
 log = logging.getLogger(__name__)
 
 API_BASE = "https://api.telegram.org"
-TASK_KINDS = {"new", "updated", "likely_done", "follow_up", "reminder", "deadline"}
+TASK_KINDS = {"new", "auto", "updated", "likely_done", "follow_up", "reminder", "deadline"}
 TELEGRAM_MAX_TEXT = 3900  # giới hạn 4096 ký tự của Telegram, chừa chỗ cho thẻ HTML
 MAX_SEND_ATTEMPTS = 8
 
 URGENCY_LABEL = {"critical": "🔴 Rất gấp", "high": "🟠 Gấp", "medium": "🟡 Thường", "low": "⚪ Thấp"}
 KIND_HEADER = {
     "new": "🆕 Việc mới",
+    "auto": "🤖 Đã tự nhận",
     "updated": "✏️ Việc thay đổi",
     "likely_done": "✅ Có vẻ đã xong",
     "follow_up": "⏰ Bị nhắc lại",
@@ -136,7 +137,7 @@ def fmt_deadline(value: str | None, tz: ZoneInfo) -> str:
     return f"{WEEKDAY_SHORT[local.weekday()]} {local:%d/%m %H:%M}"
 
 
-def keyboard(task: dict[str, Any]) -> dict[str, Any]:
+def keyboard(task: dict[str, Any], auto: bool = False) -> dict[str, Any]:
     tid, status = task["id"], task["status"]
 
     def btn(label: str, action: str) -> dict[str, str]:
@@ -148,6 +149,7 @@ def keyboard(task: dict[str, Any]) -> dict[str, Any]:
                 [btn("♊ Trùng", "dismiss_dup"), btn("🔕 Không cần theo dõi", "dismiss_noise")]]
     elif status in ("open", "in_progress"):
         rows = [[btn("✔️ Xong", "done"), btn("⏰ 2 giờ", "snooze")],
+                *([[btn("↩️ Về chờ duyệt", "back_to_review")]] if auto else []),
                 [btn("❌ Trích sai", "dismiss_wrong"), btn("♊ Trùng", "dismiss_dup"), btn("🔕 Không cần", "dismiss_noise")]]
     elif status == "likely_done":
         rows = [[btn("✔️ Đúng, xong rồi", "done"), btn("↩️ Chưa xong", "reopen")]]
@@ -176,6 +178,9 @@ def render_task(task: dict[str, Any], kind: str, note: str, tz: ZoneInfo) -> str
     if extra:
         lines.append(f"<i>({_e(', '.join(extra))})</i>")
     lines.append(f"Trạng thái: {STATUS_LABEL.get(task['status'], task['status'])}")
+    if kind == "auto" and task.get("handoff_kind"):
+        lines.append("🤝 Giao central-brain " + ("soạn nháp (bạn tự gửi)" if task["handoff_kind"] == "draft"
+                                               else "chuẩn bị ghi chú / nhắc"))
     return "\n".join(lines)
 
 
@@ -256,15 +261,15 @@ class RadarBot:
         }
         if task is not None and row["kind"] in TASK_KINDS:
             payload["text"] = render_task(task, row["kind"], row["note"], self.tz)
-            payload["reply_markup"] = keyboard(task)
-            if row["kind"] != "new" and task.get("bot_message_id"):
+            payload["reply_markup"] = keyboard(task, auto=row["kind"] == "auto")
+            if row["kind"] not in ("new", "auto") and task.get("bot_message_id"):
                 payload["reply_parameters"] = {"message_id": int(task["bot_message_id"]),
                                                "allow_sending_without_reply": True}
         else:
             payload["text"] = _e(_clip_text(row["text"] or row["note"], TELEGRAM_MAX_TEXT))  # cảnh báo = chữ thuần
         result = await self.client.call("sendMessage", payload)
         message_id = result.get("message_id") if isinstance(result, dict) else None
-        if task is not None and row["kind"] in ("new", "updated", "follow_up") and message_id is not None:
+        if task is not None and row["kind"] in ("new", "auto", "updated", "follow_up") and message_id is not None:
             repo.update_task(self.db, task["id"], {"bot_message_id": str(message_id)})
 
     # ---------------------------------------------------------------- nhận

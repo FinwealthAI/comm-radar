@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
-from .. import repo
+from .. import approval, repo
 from ..config import Settings, batch_limit, context_limit
 from ..db import Database
 from ..llm import LLMError, LLMUnavailable
@@ -126,13 +126,31 @@ def _apply(db: Database, settings: Settings, chat: dict[str, Any], block: Block,
         fresh_tasks = repo.active_tasks_by_ids(db, [t["id"] for t in open_tasks])
         notices = apply_extraction(db, settings, chat=chat, block=block, extraction=run.extraction,
                                    open_tasks=fresh_tasks, contacts=contacts)
+        _auto_approve(db, settings, chat, notices)
         for n in notices:  # cùng giao dịch: có task thì chắc chắn có thông báo chờ gửi
             repo.enqueue(db, n.kind, task_id=n.task_id, urgent=n.urgent, note=n.note)
         repo.set_message_state(db, row_ids, "processed")
         extraction_id = repo.record_extraction(db, _extraction_row(chat, block, model, prompt_text=run.prompt_text,
                                                                    output_json=output, **stats))
-        new_ids = sorted({n.task_id for n in notices if n.kind == "new"})
+        new_ids = sorted({n.task_id for n in notices if n.kind in ("new", "auto")})
         if new_ids:  # việc nào sinh từ lần trích nào → báo cáo phản hồi xem lại được prompt/đầu ra
             db.execute(f"UPDATE tasks SET extraction_id = ? WHERE id IN ({', '.join('?' for _ in new_ids)})",
                        (extraction_id, *new_ids))
     return ProcessResult(notices=notices, processed=len(row_ids))
+
+
+def _auto_approve(db: Database, settings: Settings, chat: dict[str, Any], notices: list[Notice]) -> None:
+    """Việc mới: theo chế độ duyệt (approval.py) thì tự nhận; thông báo đổi thành "auto" (bot báo "Đã tự nhận")."""
+    if not any(n.kind == "new" for n in notices):
+        return
+    policy = approval.load(db, settings)
+    visible = repo.chat_mcp_visible(db, chat["platform"], chat["chat_id"])
+    for n in notices:
+        if n.kind != "new":
+            continue
+        task = repo.get_task(db, n.task_id)
+        if task is None or task["status"] != "candidate":
+            continue
+        decision = approval.decide(policy, task, mcp_visible=visible)
+        if decision.auto and approval.auto_accept(db, settings, n.task_id, decision):
+            n.kind = "auto"
