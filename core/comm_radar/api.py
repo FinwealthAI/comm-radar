@@ -11,6 +11,9 @@
   (alias_store.py). Các thành phần khác kéo về và giữ bản sao, không đọc thẳng DB của comm-radar. Bảng rỗng vẫn trả
   200 (chưa ai đặt bí danh → các dự án gửi tên nguyên văn). 404 chỉ khi config/aliases.yaml cũ chưa chép được (lỗi cú
   pháp): bên nhận giữ bản cũ / chặn.
+- POST /internal/handoff/{task_id} {"state": "claimed"|"done"|"failed"|"skipped", "note": "…"} — Bearer HANDOFF_TOKEN
+  (trống = tắt). central-brain báo tiến độ việc được giao (approval.py): chỉ đổi trạng thái giao việc + ghi chú
+  (≤ 500 ký tự, dạng bí danh), không đổi trạng thái việc, không đọc được gì. Sai thứ tự → 409.
 - GET  /healthz            200 {"ok": true} | 503 — không lộ dữ liệu (cho deadman.sh/uptime check)
 """
 
@@ -29,7 +32,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import repo
+from . import approval, repo
 from .config import Settings
 from .db import Database
 from .ingest import ingest
@@ -176,6 +179,26 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         return JSONResponse({"entries": aliases.api_entries(), "version": aliases.version(),
                              "updated_at": aliases.updated_at()})
 
+    async def post_handoff(request: Request) -> JSONResponse:
+        if not bearer_ok(request.headers.get("authorization"), settings.handoff_token):
+            return unauthorized()
+        body = await _read_json_body(request)
+        if isinstance(body, JSONResponse):
+            return body
+        try:
+            data = json.loads(body)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not isinstance(data.get("state"), str) \
+                or not isinstance(data.get("note", ""), str):
+            return JSONResponse({"error": "invalid"}, status_code=422)
+        ok, outcome = approval.set_handoff(db, int(request.path_params["task_id"]), data["state"], data.get("note", ""))
+        if ok:
+            log.info("handoff #%s → %s", request.path_params["task_id"], data["state"])
+            return JSONResponse({"ok": True})
+        status = {"invalid_state": 422, "not_found": 404, "conflict": 409}.get(outcome, 400)
+        return JSONResponse({"error": outcome}, status_code=status)
+
     async def healthz(request: Request) -> JSONResponse:
         ok = is_alive()
         return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
@@ -186,5 +209,6 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         Route("/internal/phone-mail", post_phone_mail, methods=["POST"]),
         Route("/internal/alias-names", post_alias_names, methods=["POST"]),
         Route("/internal/aliases", get_aliases, methods=["GET"]),
+        Route("/internal/handoff/{task_id:int}", post_handoff, methods=["POST"]),
         Route("/healthz", healthz, methods=["GET"]),
     ]

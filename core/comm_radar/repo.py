@@ -353,7 +353,7 @@ def recent_closed_tasks(db: Database, contact_ids: list[int], *, since: datetime
 TASK_FIELDS = {
     "deadline_alerted_at", "status", "title", "deadline_at", "urgency", "confidence", "exact_quote", "domain_tag", "source_message_ids",
     "remind_at", "bot_message_id", "requester_name", "requester_contact_id", "assignee_uncertain",
-    "feedback", "feedback_at", "extraction_id",
+    "feedback", "feedback_at", "extraction_id", "handoff_state", "handoff_kind", "handoff_note", "handoff_at",
 }
 TASK_CREATE_FIELDS = TASK_FIELDS | {"kind", "platform", "chat_id", "chat_name"}
 
@@ -520,6 +520,22 @@ def set_alerted_state(db: Database, platform: str, state: str | None) -> None:
     db.execute("UPDATE connector_status SET alerted_state = ? WHERE platform = ?", (state, platform))
 
 
+def list_handoff(db: Database, *, states: tuple[str, ...] = ("ready",), limit: int = 20) -> list[Row]:
+    """Việc tự nhận giao central-brain: chỉ việc còn mở và ở chat được phép ra MCP (mcp_visible)."""
+    states = tuple(states) or ("ready",)
+    return db.all(
+        f"""SELECT * FROM tasks WHERE handoff_state IN ({', '.join('?' for _ in states)})
+              AND status IN ('open', 'in_progress')
+              AND EXISTS (SELECT 1 FROM watched_chats w WHERE w.platform = tasks.platform
+                          AND w.chat_id = tasks.chat_id AND w.mcp_visible = 1)
+            ORDER BY handoff_at, id LIMIT ?""", (*states, limit))
+
+
+def chat_mcp_visible(db: Database, platform: str, chat_id: str) -> bool:
+    return bool(db.scalar("SELECT mcp_visible FROM watched_chats WHERE platform = ? AND chat_id = ?",
+                          (platform, chat_id)))
+
+
 def kv_get(db: Database, key: str, default: Any = None) -> Any:
     raw = db.scalar("SELECT value FROM kv WHERE key = ?", (key,))
     return default if raw is None else json.loads(raw)
@@ -543,7 +559,7 @@ def queue_stats(db: Database) -> Row:
 
 # ---------------------------------------------------------------------------- hộp thư đi (Radar Bot)
 
-OUTBOX_KINDS = ("new", "updated", "likely_done", "follow_up", "reminder", "deadline", "alert", "iphone")
+OUTBOX_KINDS = ("new", "auto", "updated", "likely_done", "follow_up", "reminder", "deadline", "alert", "iphone")
 IPHONE_KIND = "iphone"  # không phải tin Radar Bot: lời nhắc iPhone khi nhận việc (iphone.py gửi)
 
 

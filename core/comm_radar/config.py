@@ -127,6 +127,11 @@ class Settings:
     # Nhận việc → lời nhắc iPhone qua dịch vụ phone của central-brain (cùng máy). Trống = tắt.
     iphone_remind_url: str = ""
     iphone_remind_token: str = ""
+    # Chế độ duyệt việc mới (approval.py) — chỉ là MẶC ĐỊNH: lưu ở trang web /settings/approval thì trang web thắng.
+    approval_mode: str = "ask"           # ask | auto_high | auto
+    approval_min_confidence: float = 0.85
+    approval_handoff: bool = True        # việc tự nhận → giao central-brain chuẩn bị (nháp, ghi chú, nhắc)
+    handoff_token: str = ""              # central-brain -> POST /internal/handoff/{id} (báo tiến độ); trống = tắt
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -187,6 +192,10 @@ class Settings:
             heartbeat_stale_s=env_int("HEARTBEAT_STALE_SECONDS", 180),
             iphone_remind_url=env("IPHONE_REMIND_URL"),
             iphone_remind_token=env("IPHONE_REMIND_TOKEN"),
+            approval_mode=env("APPROVAL_MODE", "ask").lower(),
+            approval_min_confidence=env_float("AUTO_ACCEPT_MIN_CONFIDENCE", 0.85),
+            approval_handoff=env_bool("AUTO_HANDOFF", True),
+            handoff_token=env("HANDOFF_TOKEN"),
         )
         settings.validate()
         return settings
@@ -205,6 +214,10 @@ class Settings:
             if len(self.iphone_remind_token) < 32:
                 raise ConfigError("Có IPHONE_REMIND_URL thì IPHONE_REMIND_TOKEN phải ≥ 32 ký tự "
                                   "(= COMM_RADAR_REMIND_TOKEN của central-brain)")
+        if self.approval_mode not in {"ask", "auto_high", "auto"}:
+            raise ConfigError("APPROVAL_MODE phải là ask (luôn hỏi), auto_high (tự nhận khi độ tin cậy cao) hoặc auto")
+        if not 0 <= self.approval_min_confidence <= 1:
+            raise ConfigError("AUTO_ACCEPT_MIN_CONFIDENCE phải trong khoảng 0–1")
         if self.bot_token and not self.bot_owner_id.isdigit():
             raise ConfigError("Có RADAR_BOT_TOKEN thì phải có RADAR_BOT_OWNER_ID = user id Telegram (số) của bạn")
 

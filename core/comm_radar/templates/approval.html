@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Chế độ duyệt · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Chế độ duyệt{% endblock %}
+{% block sub %}<div class="sub">{{ modes[policy.mode] }}{% if not saved %} · mặc định từ .env{% endif %}</div>{% endblock %}
+{% block body %}
+<p class="banner info">Việc mới tìm ra có cần bạn duyệt không. Tự nhận chỉ chuyển việc sang “đã nhận” và đặt lời nhắc
+iPhone, không gửi gì cho ai. Việc dính tới tiền, lệnh mua bán, xoá, huỷ, ký và việc “chưa chắc giao cho bạn”
+<b>luôn chờ bạn duyệt</b>, ở mọi chế độ.</p>
+<form method="post" action="/settings/approval" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="card-body fields">
+    <label class="field"><span>Chế độ chung</span>
+      <select name="mode">
+        {% for key, label in modes.items() %}<option value="{{ key }}" {% if policy.mode == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <label class="field"><span>Ngưỡng độ tin cậy để tự nhận <span class="muted">(0–1, dùng cho “tự nhận khi độ tin cậy cao”)</span></span>
+      <input name="min_confidence" inputmode="decimal" value="{{ '%.2f'|format(policy.min_confidence) }}"></label>
+    <label class="switch-row"><span class="grow">Giao central-brain chuẩn bị<span class="desc">Việc tự nhận ở chat được ra MCP:
+      central-brain soạn nháp trả lời (bạn tự gửi), ghi chú, nhắc, tra cứu chỉ đọc{% if not handoff_api %} · chưa đặt HANDOFF_TOKEN nên central-brain chưa báo lại được{% endif %}</span></span>
+      <input class="switch" type="checkbox" name="handoff" value="1" {% if policy.handoff %}checked{% endif %}></label>
+  </div>
+  <details class="more" {% if policy.overrides %}open{% endif %}>
+    <summary>Chỉnh riêng theo loại / mảng ({{ policy.overrides|length }})</summary>
+    <div class="card-body fields">
+      <p class="small muted">Mảng thắng loại, loại thắng chế độ chung. “Theo chế độ chung” = không chỉnh riêng.</p>
+      {% for key, label in kind_label.items() %}
+      <label class="field"><span>Loại: {{ label }}</span>
+        <select name="kind:{{ key }}"><option value="">Theo chế độ chung</option>
+          {% for m, ml in modes.items() %}<option value="{{ m }}" {% if policy.overrides.get('kind:' ~ key) == m %}selected{% endif %}>{{ ml }}</option>{% endfor %}
+        </select></label>
+      {% endfor %}
+      {% for key, label in domain_label.items() %}
+      <label class="field"><span>Mảng: {{ label }}</span>
+        <select name="domain:{{ key }}"><option value="">Theo chế độ chung</option>
+          {% for m, ml in modes.items() %}<option value="{{ m }}" {% if policy.overrides.get('domain:' ~ key) == m %}selected{% endif %}>{{ ml }}</option>{% endfor %}
+        </select></label>
+      {% endfor %}
+    </div>
+  </details>
+  <div class="actions"><button class="btn primary">Lưu</button></div>
+</form>
+{% if saved %}
+<form method="post" action="/settings/approval" class="card"><div class="card-body">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="reset" value="1">
+  <button class="btn block">Về mặc định trong .env ({{ modes.get(env_mode, env_mode) }})</button>
+</div></form>
+{% endif %}
+<p class="small muted">Xem việc đã tự nhận và đưa về chờ duyệt ở <a href="/auto-log">Việc đã tự nhận</a>.</p>
+{% endblock %}

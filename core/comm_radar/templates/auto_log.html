@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Việc đã tự nhận · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Việc đã tự nhận{% endblock %}
+{% block sub %}<div class="sub">{{ rows|length }} lần gần nhất · <a href="/settings/approval">chế độ duyệt</a></div>{% endblock %}
+{% block body %}
+{% for r in rows %}
+<article class="card">
+  <div class="card-body">
+    <div class="task-head">
+      <span class="pill">{{ r.platform|platform }}</span>
+      <span class="pill">{{ r.status|status }}</span>
+      {% if r.handoff_state %}<span class="pill {% if r.handoff_state == 'failed' %}bad{% elif r.handoff_state in ('ready', 'claimed') %}warn{% endif %}">{{ handoff_label.get(r.handoff_state, r.handoff_state) }}{% if r.handoff_kind == 'draft' %} · nháp{% endif %}</span>{% endif %}
+      <span class="small muted">{{ r.at|ago }}</span>
+    </div>
+    <div><a href="/tasks/{{ r.id }}"><b>{{ r.title }}</b></a></div>
+    <div class="small muted">{{ r.chat_name }} · {{ r.note }}</div>
+    {% if r.handoff_note %}<div class="small">central-brain: {{ r.handoff_note }}</div>{% endif %}
+  </div>
+  {% if r.status in ('open', 'in_progress') %}
+  <form method="post" action="/tasks/{{ r.id }}/action" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/tasks/{{ r.id }}">
+    <button class="btn" name="action" value="back_to_review">Về chờ duyệt</button>
+    <button class="btn btn-dismiss" name="action" value="dismiss_wrong">Trích sai</button>
+  </form>
+  {% endif %}
+</article>
+{% else %}
+<div class="empty">Chưa có việc nào được tự nhận.</div>
+{% endfor %}
+{% endblock %}

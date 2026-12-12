@@ -60,6 +60,14 @@ def check_secrets(settings: Settings) -> None:
         if settings.phone_mail_token in others:
             raise ConfigError("PHONE_MAIL_TOKEN phải khác INTERNAL_TOKEN, MCP_READ_TOKEN, ALIAS_KEY, NAMES_TOKEN và "
                               "ALIASES_READ_TOKEN")
+    if settings.handoff_token:
+        if len(settings.handoff_token) < MIN_TOKEN_LEN:
+            raise ConfigError(f"HANDOFF_TOKEN phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống = tắt)")
+        others = (settings.internal_token, settings.mcp_read_token, settings.alias_key, settings.names_token,
+                  settings.aliases_read_token, settings.phone_mail_token)
+        if settings.handoff_token in others:
+            raise ConfigError("HANDOFF_TOKEN phải khác mọi token khác (INTERNAL, MCP_READ, ALIAS_KEY, NAMES, "
+                              "ALIASES_READ, PHONE_MAIL)")
 
 
 class _McpAuth:

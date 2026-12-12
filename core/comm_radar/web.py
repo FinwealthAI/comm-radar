@@ -35,7 +35,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import repo
+from . import approval, repo
 from . import feedback as fb
 from .alias_store import AliasStore
 from .actions import ACTIONS, DISMISS_REASONS, FEEDBACK, STATUS_LABEL, apply_task_action, visible_actions
@@ -52,7 +52,7 @@ PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo"
 ACTION_LABEL = {"accept": "Nhận", "start": "Đang làm", "dismiss": "Bỏ", "done": "Xong", "reopen": "Mở lại",
                 "snooze": "Hoãn 2h", "done_already": "Làm rồi", "dismiss_wrong": "Trích sai",
                 "dismiss_not_mine": "Không phải của tôi", "dismiss_dup": "Trùng việc khác",
-                "dismiss_noise": "Không cần theo dõi"}
+                "dismiss_noise": "Không cần theo dõi", "back_to_review": "Về chờ duyệt"}
 LABELS = {"correct": "Đúng", "partial": "Đúng một phần", "wrong": "Sai (trích nhầm)", "missed": "Bỏ sót việc"}
 CONNECTOR_STATE_LABEL = {"connected": "đã kết nối", "starting": "đang khởi động", "reconnecting": "đang nối lại",
                          "circuit_open": "ngắt tạm", "qr_required": "cần quét QR", "error": "lỗi", "stopped": "đã dừng",
@@ -79,7 +79,10 @@ def action_groups(status: str, small: bool = False) -> tuple[list[str], list[str
 EVENT_LABEL = {"created": "Tạo", "accepted": "Nhận", "started": "Bắt đầu làm", "dismissed": "Bỏ", "done": "Xong",
                "reopened": "Mở lại", "snoozed": "Hoãn", "likely_done": "Có vẻ đã xong", "edited": "Sửa",
                "updated": "Cập nhật", "merged": "Gộp tin mới", "follow_up": "Bị nhắc lại",
-               "repeated": "Mail nhắc lại (không tạo việc mới)", "reminded": "Đã nhắc"}
+               "repeated": "Mail nhắc lại (không tạo việc mới)", "reminded": "Đã nhắc",
+               "auto_accepted": "Tự nhận (chế độ duyệt)", "back_to_review": "Về chờ duyệt",
+               "handoff_claimed": "central-brain nhận việc", "handoff_done": "central-brain đã chuẩn bị xong",
+               "handoff_failed": "central-brain lỗi", "handoff_skipped": "central-brain bỏ qua"}
 MAX_FAILS, FAIL_WINDOW_S = 10, 300
 SESSION_COOKIE = "radar_session"
 # tài nguyên không chứa dữ liệu: cho tải không cần đăng nhập (manifest/icon/sw được trình duyệt tải không kèm auth;
@@ -822,6 +825,40 @@ class Web:
         return Response(text, media_type="application/x-yaml; charset=utf-8",
                         headers={"content-disposition": f'attachment; filename="comm-radar-feedback-{days}d.yaml"'})
 
+    # ------------------------------------------------------------------ chế độ duyệt (approval.py)
+    async def approval_page(self, request: Request) -> Response:
+        policy = approval.load(self.db, self.settings)
+        saved = repo.kv_get(self.db, approval.KV_KEY) is not None
+        return self.render(request, "approval.html", policy=policy, saved=saved, modes=approval.MODE_LABEL,
+                           kind_label=approval.KIND_LABEL, domain_label=approval.DOMAIN_LABEL,
+                           env_mode=self.settings.approval_mode, handoff_api=bool(self.settings.handoff_token),
+                           nav="more", autoreload=False)
+
+    async def approval_save(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        if data.get("reset") == "1":
+            approval.reset(self.db)
+            return self.done(request, "/settings/approval", "Đã về mặc định trong .env")
+        overrides = {}
+        for key in [*(f"kind:{k}" for k in approval.KIND_KEYS), *(f"domain:{d}" for d in approval.DOMAIN_KEYS)]:
+            value = data.get(key, "")
+            if value in approval.MODES:
+                overrides[key] = value
+        try:
+            conf = float(data.get("min_confidence", "").replace(",", "."))
+        except ValueError:
+            return self.done(request, "/settings/approval", "Ngưỡng tin cậy phải là số 0–1", ok=False)
+        policy = approval.save(self.db, self.settings, {"mode": data.get("mode", ""), "min_confidence": conf,
+                                                        "handoff": data.get("handoff") == "1", "overrides": overrides})
+        return self.done(request, "/settings/approval", f"Đã lưu: {approval.MODE_LABEL[policy.mode]}. Áp cho việc mới "
+                         "từ giờ, việc đang chờ duyệt giữ nguyên.")
+
+    async def auto_log(self, request: Request) -> Response:
+        return self.render(request, "auto_log.html", rows=approval.auto_log(self.db),
+                           handoff_label=approval.HANDOFF_LABEL, nav="more", autoreload=False)
+
     # ------------------------------------------------------------------ đăng nhập
     def _login_page(self, request: Request, nxt: str, error: str = "", status_code: int = 200) -> Response:
         return self.templates.TemplateResponse(request, "login.html", {
@@ -899,6 +936,9 @@ class Web:
             Route("/extractions", self.extractions),
             Route("/extractions/{extraction_id:int}/label", self.extraction_label, methods=["POST"]),
             Route("/extractions/export.jsonl", self.extractions_export),
+            Route("/settings/approval", self.approval_page, methods=["GET"]),
+            Route("/settings/approval", self.approval_save, methods=["POST"]),
+            Route("/auto-log", self.auto_log),
             Route("/feedback", self.feedback),
             Route("/feedback/eval-cases.yaml", self.feedback_export),
             Mount("/static", StaticFiles(directory=str(HERE / "static")), name="static"),

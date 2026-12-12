@@ -48,6 +48,8 @@ Sinh mỗi bí mật bằng `python3 -c "import secrets; print(secrets.token_url
 | `NAMES_TOKEN` | bí mật mới. **Đưa cho central-brain** (`COMM_RADAR_NAMES_TOKEN`) để chép bảng bí danh |
 | `ALIASES_READ_TOKEN` | (tuỳ chọn) bí mật mới. **Đưa cho ví và health** (`COMM_RADAR_ALIASES_TOKEN`): chỉ đọc bảng bí danh chung |
 | `ALIAS_KEY` | bí mật mới. Khoá tạo bí danh ổn định, đặt một lần rồi giữ nguyên |
+| `HANDOFF_TOKEN` | (tuỳ chọn) bí mật mới. **Đưa cho central-brain** (`COMM_RADAR_HANDOFF_TOKEN`): báo tiến độ việc tự nhận |
+| `APPROVAL_MODE` | `ask` (luôn hỏi, mặc định), `auto_high` hoặc `auto`. Đổi sau ở web: Thêm → Chế độ duyệt |
 | `WEB_USER`, `WEB_PASSWORD` | tài khoản đăng nhập web UI |
 | `PUID`, `PGID` | kết quả `id -u` và `id -g` |
 | `HTTP_HOST`, `ALLOWED_HOSTS` | `127.0.0.1` và IP Tailscale của máy; thay `100.x.y.z`, `TEN-MAY`, `TAILNET` |
@@ -129,10 +131,24 @@ là central-brain sẽ nối được.
 | `http://<IP Tailscale>:8710/internal/aliases` (ví chạy trong Docker nên không dùng 127.0.0.1) | `COMM_RADAR_ALIASES_URL` | home-wallet `.env` |
 | `http://127.0.0.1:8710/internal/aliases` | `COMM_RADAR_ALIASES_URL` | health `mcp/.env` |
 | `IPHONE_REMIND_URL=http://127.0.0.1:8720/remind`, `IPHONE_REMIND_TOKEN` | lấy **từ** central-brain: token = `COMM_RADAR_REMIND_TOKEN` do `deploy/phone-setup.sh` tạo (tuỳ chọn, mục 8b deploy/README.md) | comm-radar `.env` |
+| `HANDOFF_TOKEN` | `COMM_RADAR_HANDOFF_TOKEN` | central-brain `.env` |
 
 home-wallet và home-health chỉ đọc bảng bí danh chung qua API trên (bỏ trống thì chúng dùng `MCP_MEMBER_ALIASES` riêng
 như cũ). Các dự án chỉ nói chuyện với nhau qua API/MCP, không mở DB hay file của nhau. Sửa ở `/aliases` thì central-brain
 nhận bản mới trong vài phút (chạy ngay: `brain-briefing aliases-sync`), ví và health trong khoảng một phút.
+
+### Chế độ duyệt việc mới
+
+Trang web **Thêm → Chế độ duyệt** chọn: Luôn hỏi (mặc định), Tự nhận khi độ tin cậy cao (ngưỡng mặc định 0.85),
+hoặc Luôn tự nhận. Có thể đặt riêng theo loại việc hoặc mảng (ví dụ việc cá nhân luôn hỏi). Không cần sửa code hay khởi
+động lại.
+
+- Việc tự nhận chuyển thẳng sang Đang mở, bot báo "🤖 Đã tự nhận" kèm nút **Về chờ duyệt**. Trang **Việc đã tự nhận**
+  liệt kê lại để bạn rà và trả về.
+- Luôn vào Chờ duyệt ở mọi chế độ: việc chuyển tiền, đặt lệnh mua bán, xoá, ký, hoặc chưa rõ giao cho ai.
+- Nếu bật giao central-brain, central-brain đọc việc tự nhận qua MCP `list_handoff_tasks` (chỉ chat có `mcp: true`) và
+  báo tiến độ qua `POST /internal/handoff/{id}`. central-brain chỉ chuẩn bị nháp, ghi chú, lời nhắc. Mọi việc gửi tin,
+  trả tiền, đặt lệnh, xoá vẫn chờ bạn duyệt trên thẻ duyệt trong app.
 
 ## 7. Sự cố hay gặp
 

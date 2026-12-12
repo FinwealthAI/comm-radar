@@ -32,6 +32,8 @@ ACTIONS: dict[str, tuple[tuple[str, ...], str | None, str, str]] = {
     "dismiss_not_mine": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: không phải việc của bạn"),
     "dismiss_dup": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: trùng việc khác"),
     "dismiss_noise": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: không cần theo dõi"),
+    # việc đã TỰ NHẬN (approval.py) mà chủ muốn tự xem lại: về Chờ duyệt, rút lại phần giao central-brain chưa xong
+    "back_to_review": (("open", "in_progress"), "candidate", "back_to_review", "Đã đưa về Chờ duyệt"),
     "dismiss": (ACTIVE, "dismissed", "dismissed", "Đã bỏ"),  # cũ (nút Telegram đã gửi trước đây, API): không rõ lý do
 }
 DISMISS_REASONS = ("dismiss_wrong", "dismiss_not_mine", "dismiss_dup", "dismiss_noise")
@@ -72,7 +74,7 @@ def visible_actions(status: str) -> list[str]:
     """Nút hiện cho người dùng theo trạng thái (bot + web). 'dismiss' cũ và 'done' khi chờ duyệt được ẩn."""
     out = []
     for name, (allowed, *_rest) in ACTIONS.items():
-        if status not in allowed or name == "dismiss" or (name == "done" and status == "candidate"):
+        if status not in allowed or name in ("dismiss", "back_to_review") or (name == "done" and status == "candidate"):
             continue
         out.append(name)
     return out
@@ -99,6 +101,9 @@ def apply_task_action(db: Database, task_id: int, action: str, *, source: str,
         fields["remind_at"] = iso(utcnow() + SNOOZE)
     elif new_status in ("done", "dismissed"):
         fields["remind_at"] = None
+    if new_status in ("candidate", "done", "dismissed") and task.get("handoff_state") in ("ready", "claimed"):
+        fields["handoff_state"] = "cancelled"  # chủ đã tự xử lý / rút lại: central-brain không nhận nữa
+        fields["handoff_at"] = iso(utcnow())
     note = source
     if action == "reopen" and task.get("feedback") not in (None, *FEEDBACK_GOOD):
         fields["feedback"] = None  # mở lại việc đã bỏ = bấm nhầm, lý do bỏ không còn đúng

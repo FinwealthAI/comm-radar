@@ -216,6 +216,16 @@ MIGRATIONS: list[str] = [
         updated_at TEXT NOT NULL
     );
     """,
+    # 9: chế độ duyệt (approval.py): việc tự nhận có thể giao central-brain chuẩn bị (nháp, ghi chú, nhắc, tra cứu).
+    # handoff_state: NULL | ready | claimed | done | failed | skipped | cancelled; handoff_kind: draft | prep.
+    """
+    ALTER TABLE tasks ADD COLUMN handoff_state TEXT;
+    ALTER TABLE tasks ADD COLUMN handoff_kind TEXT;
+    ALTER TABLE tasks ADD COLUMN handoff_note TEXT NOT NULL DEFAULT '';
+    ALTER TABLE tasks ADD COLUMN handoff_at TEXT;
+    CREATE INDEX ix_tasks_handoff ON tasks (handoff_state, handoff_at);
+    CREATE INDEX ix_task_events_kind ON task_events (kind, at);
+    """,
 ]
 
 
