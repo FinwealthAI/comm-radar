@@ -355,7 +355,7 @@ def test_alias_page_add_edit_delete_import(web):
                "('NG-AAAAA', 'person', 'Thảo', ?, ?)", (now, now))
     assert client.get("/aliases").status_code == 401
     page = client.get("/aliases", auth=AUTH)
-    assert page.status_code == 200 and "Chưa có bảng" in page.text and "Thảo" in page.text
+    assert page.status_code == 200 and "nguyên văn" in page.text and "Thảo" in page.text  # tên chưa có bí danh: gợi ý
     csrf = _csrf(client, "/aliases")
     # thiếu Origin / CSRF → chặn
     assert client.post("/aliases/save", data={"alias": "KH-A", "names": "Anh Hùng"}, auth=AUTH).status_code == 403
