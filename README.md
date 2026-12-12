@@ -1,7 +1,7 @@
 # comm-radar
 
 Nghe thụ động Telegram / WhatsApp / Zalo / Gmail, trích việc người khác giao cho bạn bằng LLM chạy trên máy riêng,
-nhắc qua Radar Bot và mở dữ liệu (đã ẩn danh) cho trợ lý qua MCP chỉ đọc. Hướng dẫn triển khai: [deploy/README.md](deploy/README.md).
+nhắc qua Radar Bot và mở dữ liệu (đã ẩn danh) cho trợ lý qua MCP chỉ đọc. Cài từ lúc clone đến lúc chạy: [SETUP.md](SETUP.md). Vận hành chi tiết: [deploy/README.md](deploy/README.md).
 
 ## Phần riêng của từng người: chỉ sửa ở 3 file
 

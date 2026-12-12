@@ -42,11 +42,12 @@ Nếu bật UFW, **không** cần mở thêm cổng nào. Core chỉ bind `127.0
 cd ~/workspace/comm-radar
 cp .env.example .env && chmod 600 .env
 cp config/radar.example.yaml config/radar.yaml
+cp config/aliases.example.yaml config/aliases.yaml && chmod 600 config/aliases.yaml
 ```
 
 Sửa `.env`:
 
-1. **Sinh 4 bí mật** bằng `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`: `DB_KEY`, `INTERNAL_TOKEN`, `MCP_READ_TOKEN`, `WEB_PASSWORD`. Ghi `DB_KEY` vào trình quản lý mật khẩu: **mất `DB_KEY` là mất toàn bộ dữ liệu.**
+1. **Sinh 6 bí mật** bằng `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`: `DB_KEY`, `INTERNAL_TOKEN`, `MCP_READ_TOKEN`, `NAMES_TOKEN`, `ALIAS_KEY`, `WEB_PASSWORD`. `MCP_READ_TOKEN` và `NAMES_TOKEN` sẽ dán sang central-brain (xem [SETUP.md](../SETUP.md) mục 6). Ghi `DB_KEY` vào trình quản lý mật khẩu: **mất `DB_KEY` là mất toàn bộ dữ liệu.**
 2. `PUID`/`PGID` = kết quả `id -u` / `id -g`.
 3. `HTTP_HOST=127.0.0.1,<IP Tailscale>`. Trong `ALLOWED_HOSTS`, thay `100.x.y.z` và `TAILNET` cho đúng máy của bạn.
 4. **Radar Bot**: tạo bot mới bằng @BotFather và lấy token. `RADAR_BOT_OWNER_ID` là user id Telegram của bạn (hỏi @userinfobot).
