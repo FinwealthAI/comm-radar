@@ -26,3 +26,9 @@ Lịch chạy (sao lưu, canh core): `deploy/crontab.example` dùng `$HOME/works
 Một số phần vẫn theo nghề môi giới chứng khoán Việt Nam (người dùng gốc): nhãn mảng việc `thp`, `finwealth`,
 `private_finance`, `health` và việc đọc thư CTCK (`broker_events.py`). Không dùng thì cứ để: chúng chỉ là nhãn/bộ lọc,
 không cần cấu hình.
+
+## Thử / kiểm thử trên DB mẫu (dữ liệu bịa)
+
+`python3 core/scripts/make_sample_db.py --out /tmp/radar-mau` tạo `sample.db` (SQLite thường, không DB_KEY) kèm
+`radar.yaml`, `aliases.yaml`, `sample.env` giả trong thư mục đó — tất định, không bao giờ ghi vào `data/`. Dùng cho agent
+và người kiểm thử thay cho dữ liệu thật (xem `AGENTS.md`).
