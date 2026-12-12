@@ -133,6 +133,9 @@ class Settings:
     approval_handoff: bool = True        # việc tự nhận → giao central-brain chuẩn bị (nháp, ghi chú, nhắc)
     handoff_token: str = ""              # central-brain -> POST /internal/handoff/{id} (báo tiến độ); trống = tắt
     prompt_tune_token: str = ""          # central-brain đọc gói lỗi ẩn danh / gửi prompt đề xuất (prompt_tune.py); trống = tắt
+    # Dữ liệu cần lưu (store_data.py): MẶC ĐỊNH tắt; bật / tắt ở trang /store thì trang web thắng.
+    store_data_enabled: bool = False
+    store_token: str = ""                # central-brain gửi danh mục luồng ghi + báo trạng thái mục; trống = tắt
     # Bộ phân loại chạy thử song song (classifier.py): tên model GLiClass hoặc thư mục model. Trống = tắt.
     classifier_model: str = ""
     classifier_device: str = "cpu"
@@ -201,6 +204,8 @@ class Settings:
             approval_handoff=env_bool("AUTO_HANDOFF", True),
             handoff_token=env("HANDOFF_TOKEN"),
             prompt_tune_token=env("PROMPT_TUNE_TOKEN"),
+            store_data_enabled=env_bool("STORE_DATA_ENABLED", False),
+            store_token=env("STORE_TOKEN"),
             classifier_model=env("CLASSIFIER_MODEL"),
             classifier_device=env("CLASSIFIER_DEVICE", "cpu"),
         )

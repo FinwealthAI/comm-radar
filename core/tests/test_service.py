@@ -201,7 +201,7 @@ def test_mcp_read_only(watched, svc):
         assert init.status_code == 200, init.text
         tools = _rpc(client, "tools/list").json()["result"]["tools"]
         assert {t["name"] for t in tools} == {"list_tasks", "get_pending_requests", "search_recent_discussions",
-                                              "get_contact_activity", "get_radar_health", "list_handoff_tasks"}
+                                              "get_contact_activity", "get_radar_health", "list_handoff_tasks", "list_store_items"}
         assert all(t["annotations"]["readOnlyHint"] for t in tools)
 
         def call(name, args):

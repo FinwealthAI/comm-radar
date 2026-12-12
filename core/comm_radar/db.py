@@ -244,6 +244,35 @@ MIGRATIONS: list[str] = [
         at TEXT NOT NULL
     );
     """,
+    # 12: dữ liệu cần lưu (store_data.py): thư có số liệu để central-brain hỏi chủ rồi ghi vào ví / hồ sơ sức khoẻ qua
+    # MCP của bên đó. store_scan: 0 chưa xét, 1 đã xét, 2 không cần, 3 lỗi. state: ready | asked | skipped | failed | dismissed.
+    """
+    ALTER TABLE messages ADD COLUMN store_scan INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE messages ADD COLUMN store_attempts INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX ix_messages_store_scan ON messages (store_scan, sent_at);
+    CREATE TABLE store_items (
+        id INTEGER PRIMARY KEY,
+        platform TEXT NOT NULL,
+        chat_id TEXT NOT NULL,
+        message_row_id INTEGER,
+        sent_at TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        target TEXT NOT NULL,
+        tool TEXT NOT NULL,
+        title TEXT NOT NULL,
+        facts TEXT NOT NULL DEFAULT '[]',
+        needs_document INTEGER NOT NULL DEFAULT 0,
+        confidence REAL NOT NULL DEFAULT 0,
+        quote TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL DEFAULT 'ready',
+        state_note TEXT NOT NULL DEFAULT '',
+        state_at TEXT NOT NULL,
+        model TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        UNIQUE (message_row_id, kind, facts)
+    );
+    CREATE INDEX ix_store_items_state ON store_items (state, sent_at);
+    """,
 ]
 
 

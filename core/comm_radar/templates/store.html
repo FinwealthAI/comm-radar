@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Dữ liệu cần lưu · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Dữ liệu cần lưu{% endblock %}
+{% block sub %}<div class="sub">{% if st.enabled %}Đang bật{% else %}Đang tắt{% endif %} · {{ catalog.kinds|length }} loại{% if counts.ready %} · {{ counts.ready }} chờ central-brain{% endif %}</div>{% endblock %}
+{% block body %}
+<p class="banner info">Ngoài trích việc, LLM trên máy đọc thư tìm số liệu nên ghi vào ví hay hồ sơ sức khoẻ (vd thư biến động
+số dư, sao kê thẻ, kết quả xét nghiệm). comm-radar <b>không ghi gì</b>: central-brain hỏi bạn trong chat, bạn đồng ý thì
+mới đề xuất ghi qua ví / Health và chỉ ghi khi bạn duyệt. Chỉ tìm các loại mà ví và Health thật sự có tool ghi.</p>
+<form method="post" action="/store" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="save">
+  <div class="card-body fields">
+    <label class="switch-row"><span class="grow">Tìm dữ liệu cần lưu<span class="desc">Chạy khi GPU rảnh, sau trích việc{% if not catalog.kinds %} · chưa có danh mục từ central-brain nên chưa quét gì{% endif %}{% if not store_api %} · chưa đặt STORE_TOKEN nên central-brain chưa gửi danh mục được{% endif %}</span></span>
+      <input class="switch" type="checkbox" name="enabled" value="1" {% if st.enabled %}checked{% endif %}></label>
+    <p class="small muted"><b>Đọc nguồn nào</b> (thư mã xác thực / OTP luôn bị bỏ qua):</p>
+    {% for key, label in platforms.items() %}
+    <label class="switch-row"><span class="grow">{{ label }}</span>
+      <input class="switch" type="checkbox" name="platform:{{ key }}" value="1" {% if key in st.platforms %}checked{% endif %}></label>
+    {% endfor %}
+    <label class="field"><span>Ngưỡng tin cậy <span class="muted">(0–1, thấp hơn thì bỏ)</span></span>
+      <input name="min_confidence" inputmode="decimal" value="{{ '%.2f'|format(st.min_confidence) }}"></label>
+  </div>
+  <div class="actions"><button class="btn primary">Lưu</button></div>
+</form>
+<div class="section-title">Các loại đang tìm</div>
+<div class="card"><div class="card-body">
+  {% if catalog.kinds %}
+  <p class="small muted">central-brain gửi lúc {{ catalog.updated_at|ago }}, lấy từ tool ghi mà ví và Health khai báo.</p>
+  {% for k in catalog.kinds %}
+  <div><span class="pill">{{ targets[k.target] }}</span> <b>{{ k.label }}</b> <span class="small muted">→ {{ k.tool }}</span></div>
+  <div class="small muted">{{ k.hint }}</div>
+  {% endfor %}
+  {% else %}
+  <div class="empty">Chưa có loại nào. central-brain gửi danh mục mỗi ngày (lệnh store-catalog).</div>
+  {% endif %}
+</div></div>
+<div class="section-title">Gần đây</div>
+{% for r in rows %}
+<article class="card">
+  <div class="card-body">
+    <div class="task-head">
+      <span class="pill">{{ r.platform|platform }}</span>
+      <span class="pill">{{ targets.get(r.target, r.target) }}</span>
+      <span class="pill {% if r.state == 'failed' %}bad{% elif r.state == 'ready' %}warn{% elif r.state == 'asked' %}ok{% endif %}">{{ state_label.get(r.state, r.state) }}</span>
+      <span class="small muted">{{ r.sent_at|ago }}</span>
+    </div>
+    <div><b>{{ r.title }}</b>{% if r.needs_document %} <span class="small muted">· số liệu trong tệp đính kèm</span>{% endif %}</div>
+    {% for f in r.facts %}<div class="small">{{ f.name }}: {{ f.value }}</div>{% endfor %}
+    <div class="small muted">{{ r.chat_name }}{% if r.state_note %} · central-brain: {{ r.state_note }}{% endif %}</div>
+  </div>
+  {% if r.state in ('ready', 'asked') %}
+  <form method="post" action="/store" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="dismiss">
+    <button class="btn btn-dismiss" name="item" value="{{ r.id }}">Bỏ</button>
+  </form>
+  {% endif %}
+</article>
+{% else %}
+<div class="empty">Chưa có mục nào.</div>
+{% endfor %}
+{% endblock %}
