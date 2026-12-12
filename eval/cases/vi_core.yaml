@@ -131,7 +131,7 @@ cases:
     note: Tin lẫn tiếng Anh, "EOD"
     chat: {platform: whatsapp, id: "6591234567@s.whatsapp.net", name: Mr. David, type: dm, domain: work}
     messages:
-      - {from: Mr. David, at: "10:45", text: "Tin pls send me the updated watchlist by EOD, thanks"}
+      - {from: Mr. David, at: "10:45", text: "Tai pls send me the updated watchlist by EOD, thanks"}
     expect:
       new: [{keywords: ["watchlist|danh sách"], deadline: "2026-12-03"}]
 
