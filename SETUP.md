@@ -146,6 +146,8 @@ hoặc Luôn tự nhận. Có thể đặt riêng theo loại việc hoặc mả
 - Việc tự nhận chuyển thẳng sang Đang mở, bot báo "🤖 Đã tự nhận" kèm nút **Về chờ duyệt**. Trang **Việc đã tự nhận**
   liệt kê lại để bạn rà và trả về.
 - Luôn vào Chờ duyệt ở mọi chế độ: việc chuyển tiền, đặt lệnh mua bán, xoá, ký, hoặc chưa rõ giao cho ai.
+- **Gửi lên iPhone** (cùng trang): bật tắt lời nhắc iPhone khi bạn nhận việc, khi việc được tự nhận, và chỉ gửi việc
+  có hạn. Cần `IPHONE_REMIND_URL` (mục 6). Mặc định gửi cả hai như trước.
 - Nếu bật giao central-brain, central-brain đọc việc tự nhận qua MCP `list_handoff_tasks` (chỉ chat có `mcp: true`) và
   báo tiến độ qua `POST /internal/handoff/{id}`. central-brain chỉ chuẩn bị nháp, ghi chú, lời nhắc. Mọi việc gửi tin,
   trả tiền, đặt lệnh, xoá vẫn chờ bạn duyệt trên thẻ duyệt trong app.

@@ -5,7 +5,7 @@
 {% block sub %}<div class="sub">{{ modes[policy.mode] }}{% if not saved %} · mặc định từ .env{% endif %}</div>{% endblock %}
 {% block body %}
 <p class="banner info">Việc mới tìm ra có cần bạn duyệt không. Tự nhận chỉ chuyển việc sang “đã nhận” và đặt lời nhắc
-iPhone, không gửi gì cho ai. Việc dính tới tiền, lệnh mua bán, xoá, huỷ, ký và việc “chưa chắc giao cho bạn”
+iPhone (nếu bật bên dưới), không gửi gì cho ai. Việc dính tới tiền, lệnh mua bán, xoá, huỷ, ký và việc “chưa chắc giao cho bạn”
 <b>luôn chờ bạn duyệt</b>, ở mọi chế độ.</p>
 <form method="post" action="/settings/approval" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -19,6 +19,15 @@ iPhone, không gửi gì cho ai. Việc dính tới tiền, lệnh mua bán, xo�
     <label class="switch-row"><span class="grow">Giao central-brain chuẩn bị<span class="desc">Việc tự nhận ở chat được ra MCP:
       central-brain soạn nháp trả lời (bạn tự gửi), ghi chú, nhắc, tra cứu chỉ đọc{% if not handoff_api %} · chưa đặt HANDOFF_TOKEN nên central-brain chưa báo lại được{% endif %}</span></span>
       <input class="switch" type="checkbox" name="handoff" value="1" {% if policy.handoff %}checked{% endif %}></label>
+  </div>
+  <div class="card-body fields">
+    <p class="small muted"><b>Gửi lên iPhone</b>: tạo lời nhắc trong app Lời nhắc (có hạn thì kèm giờ hạn), qua central-brain.{% if not iphone_on %} Chưa đặt IPHONE_REMIND_URL nên hiện chưa gửi gì.{% endif %}</p>
+    <label class="switch-row"><span class="grow">Khi bạn nhận việc<span class="desc">Bấm Nhận / Đang làm trên web hoặc bot</span></span>
+      <input class="switch" type="checkbox" name="remind_manual" value="1" {% if policy.remind_manual %}checked{% endif %}></label>
+    <label class="switch-row"><span class="grow">Khi việc được tự nhận</span>
+      <input class="switch" type="checkbox" name="remind_auto" value="1" {% if policy.remind_auto %}checked{% endif %}></label>
+    <label class="switch-row"><span class="grow">Chỉ việc có hạn<span class="desc">Việc không có hạn thì không tạo lời nhắc</span></span>
+      <input class="switch" type="checkbox" name="remind_due_only" value="1" {% if policy.remind_due_only %}checked{% endif %}></label>
   </div>
   <details class="more" {% if policy.overrides %}open{% endif %}>
     <summary>Chỉnh riêng theo loại / mảng ({{ policy.overrides|length }})</summary>

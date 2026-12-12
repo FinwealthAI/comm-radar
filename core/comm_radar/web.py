@@ -832,6 +832,7 @@ class Web:
         return self.render(request, "approval.html", policy=policy, saved=saved, modes=approval.MODE_LABEL,
                            kind_label=approval.KIND_LABEL, domain_label=approval.DOMAIN_LABEL,
                            env_mode=self.settings.approval_mode, handoff_api=bool(self.settings.handoff_token),
+                           iphone_on=bool(self.settings.iphone_remind_url),
                            nav="more", autoreload=False)
 
     async def approval_save(self, request: Request) -> Response:
@@ -851,7 +852,8 @@ class Web:
         except ValueError:
             return self.done(request, "/settings/approval", "Ngưỡng tin cậy phải là số 0–1", ok=False)
         policy = approval.save(self.db, self.settings, {"mode": data.get("mode", ""), "min_confidence": conf,
-                                                        "handoff": data.get("handoff") == "1", "overrides": overrides})
+                                                        "handoff": data.get("handoff") == "1", "overrides": overrides,
+                                                        **{k: data.get(k) == "1" for k in approval.REMIND_KEYS}})
         return self.done(request, "/settings/approval", f"Đã lưu: {approval.MODE_LABEL[policy.mode]}. Áp cho việc mới "
                          "từ giờ, việc đang chờ duyệt giữ nguyên.")
 
