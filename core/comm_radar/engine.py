@@ -248,6 +248,10 @@ class Engine:
         now = now or utcnow()
         self._reminders(now)
         self._watch_connectors(now)
+        if self.bot is None:  # không dùng Radar Bot: central-brain là nơi báo duy nhất, tin Bot không dồn lại
+            skipped = repo.skip_bot_outbox(self.db)
+            if skipped:
+                log.info("Không có Radar Bot: bỏ %d tin chờ gửi Bot (central-brain báo qua MCP)", skipped)
         self._purge(now)
         self._pii_prefetch(now)
 

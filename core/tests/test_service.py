@@ -553,3 +553,19 @@ def test_snapshot_verifies_itself(tmp_path):
     assert reopened.scalar("SELECT count(*) FROM messages") == 1
     reopened.close()
     db.close()
+
+
+def test_no_radar_bot_skips_bot_outbox_keeps_iphone(watched, svc):
+    """Không có Radar Bot: central-brain là nơi báo duy nhất → tin Bot không dồn lại; lời nhắc iPhone vẫn chờ gửi."""
+    soon = repo.create_task(watched, {"title": "B", "platform": "telegram", "chat_id": "-100", "status": "open",
+                                      "deadline_at": iso(utcnow() + timedelta(minutes=30))})
+    repo.enqueue(watched, repo.IPHONE_KIND, task_id=soon)
+    _engine(watched, svc, []).maintenance_once(utcnow())
+    rows = {r["kind"]: r["state"] for r in watched.all("SELECT kind, state FROM outbox")}
+    assert rows == {"deadline": "skipped", repo.IPHONE_KIND: "pending"}
+    assert repo.due_outbox(watched, utcnow()) == []
+    # có Radar Bot thì vẫn chờ gửi như cũ
+    later = repo.create_task(watched, {"title": "C", "platform": "telegram", "chat_id": "-100", "status": "open",
+                                       "deadline_at": iso(utcnow() + timedelta(minutes=30))})
+    _engine(watched, svc, [], FakeTelegram()).maintenance_once(utcnow())
+    assert watched.one("SELECT state FROM outbox WHERE task_id = ? AND kind = 'deadline'", (later,))["state"] == "pending"

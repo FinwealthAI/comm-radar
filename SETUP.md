@@ -54,7 +54,7 @@ Sinh mỗi bí mật bằng `python3 -c "import secrets; print(secrets.token_url
 | `PUID`, `PGID` | kết quả `id -u` và `id -g` |
 | `HTTP_HOST`, `ALLOWED_HOSTS` | `127.0.0.1` và IP Tailscale của máy; thay `100.x.y.z`, `TEN-MAY`, `TAILNET` |
 | `LLM_*` | địa chỉ và tên model LLM trên máy |
-| `RADAR_BOT_TOKEN`, `RADAR_BOT_OWNER_ID` | bot nhắc việc và user id Telegram của bạn |
+| `RADAR_BOT_TOKEN`, `RADAR_BOT_OWNER_ID` | bot nhắc việc và user id Telegram của bạn. Tuỳ chọn: để trống thì comm-radar không tự nhắn gì, central-brain là nơi báo duy nhất (đọc qua MCP) |
 | `COMPOSE_PROFILES` | chỉ để connector bạn dùng ngay (`telegram`, `whatsapp`, `zalo`, `gmail`) |
 | `TG_*`, `GMAIL_*` | thông tin đăng nhập của connector tương ứng |
 | `BACKUP_*` | thư mục sao lưu và khoá công khai age |
