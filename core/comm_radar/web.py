@@ -35,7 +35,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import approval, classifier, contacts as reply_watch, prompt_tune, repo
+from . import approval, classifier, contacts as reply_watch, prompt_tune, repo, store_data
 from . import feedback as fb
 from .alias_store import AliasStore
 from .actions import ACTIONS, DISMISS_REASONS, FEEDBACK, STATUS_LABEL, apply_task_action, visible_actions
@@ -895,6 +895,33 @@ class Web:
         return self.done(request, "/settings/approval", f"Đã lưu: {approval.MODE_LABEL[policy.mode]}. Áp cho việc mới "
                          "từ giờ, việc đang chờ duyệt giữ nguyên.")
 
+    # ------------------------------------------------------------------ dữ liệu cần lưu (store_data.py)
+    async def store_page(self, request: Request) -> Response:
+        return self.render(request, "store.html", st=store_data.load_settings(self.db, self.settings),
+                           catalog=store_data.load_catalog(self.db), rows=store_data.recent(self.db, 50),
+                           counts=store_data.counts(self.db), platforms=store_data.PLATFORM_LABEL,
+                           targets=store_data.TARGETS, state_label=store_data.STATE_LABEL,
+                           store_api=bool(self.settings.store_token), nav="more", autoreload=False)
+
+    async def store_save(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        if data.get("action") == "dismiss":
+            item = data.get("item", "")
+            if item.isdigit() and store_data.dismiss(self.db, int(item)):
+                return self.done(request, "/store", "Đã bỏ mục này")
+            return self.done(request, "/store", "Không bỏ được (mục đã xử lý xong)", ok=False)
+        try:
+            conf = float(data.get("min_confidence", "").replace(",", "."))
+        except ValueError:
+            return self.done(request, "/store", "Ngưỡng tin cậy phải là số 0–1", ok=False)
+        st = store_data.save_settings(self.db, self.settings, {
+            "enabled": data.get("enabled") == "1", "min_confidence": conf,
+            "platforms": [p for p in store_data.PLATFORMS if data.get(f"platform:{p}") == "1"]})
+        msg = "Đã bật tìm dữ liệu cần lưu" if st.enabled else "Đã tắt tìm dữ liệu cần lưu"
+        return self.done(request, "/store", msg + (". Chưa chọn nguồn nào nên chưa quét gì." if st.enabled and not st.platforms else ""))
+
     # ------------------------------------------------------------------ nhắc tin chưa trả lời (contacts.py)
     async def replies_page(self, request: Request) -> Response:
         watch, saved = reply_watch.load(self.db)
@@ -1019,6 +1046,8 @@ class Web:
             Route("/settings/replies", self.replies_page, methods=["GET"]),
             Route("/settings/replies", self.replies_save, methods=["POST"]),
             Route("/auto-log", self.auto_log),
+            Route("/store", self.store_page, methods=["GET"]),
+            Route("/store", self.store_save, methods=["POST"]),
             Route("/feedback", self.feedback),
             Route("/classifier", self.classifier_page),
             Route("/prompt", self.prompt_page, methods=["GET"]),

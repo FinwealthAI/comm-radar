@@ -76,6 +76,14 @@ def check_secrets(settings: Settings) -> None:
                   settings.aliases_read_token, settings.phone_mail_token, settings.handoff_token)
         if settings.prompt_tune_token in others:
             raise ConfigError("PROMPT_TUNE_TOKEN phải khác mọi token khác")
+    if settings.store_token:
+        if len(settings.store_token) < MIN_TOKEN_LEN:
+            raise ConfigError(f"STORE_TOKEN phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống = tắt)")
+        others = (settings.internal_token, settings.mcp_read_token, settings.alias_key, settings.names_token,
+                  settings.aliases_read_token, settings.phone_mail_token, settings.handoff_token,
+                  settings.prompt_tune_token)
+        if settings.store_token in others:
+            raise ConfigError("STORE_TOKEN phải khác mọi token khác")
 
 
 class _McpAuth:

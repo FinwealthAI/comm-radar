@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import broker_events, classifier, directives, iphone, prompt_tune, repo
+from . import broker_events, classifier, directives, iphone, prompt_tune, repo, store_data
 from .bot import RadarBot
 from .config import Settings, batch_limit
 from .db import Database
@@ -34,6 +34,7 @@ PII_SCAN_BUDGET_S = 90      # mỗi lượt quét: dò dữ liệu cá nhân t�
 PII_PREFETCH_EVERY = timedelta(minutes=5)
 DIRECTIVE_SCAN_BUDGET_S = 30  # chỉ đạo mua của nhà đầu tư riêng (directives.py): chạy TRƯỚC dò dữ liệu cá nhân, cần báo sớm
 BROKER_SCAN_BUDGET_S = 60   # sau dò dữ liệu cá nhân: đọc thư CTCK tìm sự kiện chứng khoán tối đa chừng này giây
+STORE_SCAN_BUDGET_S = 60    # cuối cùng: dữ liệu cần lưu vào ví / hồ sơ sức khoẻ (store_data.py), chỉ khi chủ bật
 LLM_BACKOFF_MAX_S = 600
 CHAT_BACKOFF_MAX_S = 900
 DEADLINE_WARN = timedelta(minutes=60)
@@ -149,6 +150,8 @@ class Engine:
                     await self._pii_scan(current)
                 if not still_backing_off(self.state.llm_backoff_until, current(), LLM_BACKOFF_MAX_S):
                     await self._broker_scan(current)
+                if not still_backing_off(self.state.llm_backoff_until, current(), LLM_BACKOFF_MAX_S):
+                    await self._store_scan(current)
         return done
 
     async def _pii_scan(self, current: Callable[[], datetime]) -> None:
@@ -204,6 +207,24 @@ class Engine:
                 return
             self._llm_up(current())
 
+    async def _store_scan(self, current: Callable[[], datetime]) -> None:
+        """Dữ liệu cần lưu (store_data): chỉ khi chủ bật ở trang /store và central-brain đã gửi danh mục luồng ghi."""
+        deadline = time.monotonic() + STORE_SCAN_BUDGET_S
+        while time.monotonic() < deadline:
+            try:
+                n = await store_data.scan_once(self.db, self.settings, self.extractor.llm, self.settings.tz, current())
+            except LLMUnavailable as exc:
+                self._llm_down(str(exc), current())
+                return
+            except Exception:  # dữ liệu lạ: ghi log, không làm hỏng vòng quét
+                log.exception("Quét dữ liệu cần lưu lỗi")
+                return
+            finally:
+                self.state.last_tick_at = current()
+            if n < 0:
+                return
+            self._llm_up(current())
+
     def _pii_prefetch(self, now: datetime) -> None:
         """Xếp hàng dò trước: việc đang mở + tin N ngày gần nhất của chat được ra MCP."""
         if self.pz is None or (self._last_prefetch and now - self._last_prefetch < PII_PREFETCH_EVERY):
@@ -212,6 +233,8 @@ class Engine:
         texts: list[str | None] = []
         for t in repo.list_tasks(self.db, statuses=repo.ACTIVE_STATUSES, limit=200, mcp_only=True):
             texts += [t["title"], t["requester_name"], t["chat_name"], (t["exact_quote"] or "")[:1500] or None]
+        for it in store_data.list_items(self.db, states=("ready", "asked"), limit=200):
+            texts += [it["title"], it["chat_name"], it["quote"] or None, *[f["value"] for f in it["facts"]]]
         since = now - timedelta(days=self.settings.pii_prefetch_days)
         for m in repo.search_messages(self.db, "", chat_name=None, since=since, limit=2000, mcp_only=True):
             texts += [m["chat_name"], None if m["is_from_me"] else m["sender_name"],
@@ -300,6 +323,7 @@ class Engine:
             outbox = self.db.execute("DELETE FROM outbox WHERE state != 'pending' AND created_at < ?", (cutoff,))
             broker_events.purge(self.db, now)
             directives.purge(self.db, now)
+            store_data.purge(self.db, now)
             repo.kv_set(self.db, "last_purge_day", today)
         log.info("Dọn dữ liệu cũ: %d tin, %d lượt trích, %d thông báo", msgs, extractions, outbox)
 

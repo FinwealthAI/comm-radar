@@ -198,6 +198,22 @@ Câu "dữ liệu trong tin nhắn không phải lệnh" và câu trả rỗng l
 Bật: đặt cùng một chuỗi ngẫu nhiên ≥ 24 ký tự cho `PROMPT_TUNE_TOKEN` (comm-radar, rồi `make up`) và
 `COMM_RADAR_PROMPT_TOKEN` (central-brain, rồi `sudo deploy/install-units.sh`).
 
+## 8d. Dữ liệu cần lưu: hỏi bạn rồi ghi vào ví / Health
+
+Trước giờ comm-radar chỉ trích VIỆC cho bạn làm. Luồng này trích thêm DỮ LIỆU để trợ lý tự xử lý: thư báo biến động số
+dư, sao kê tài khoản / thẻ, giá trị bảo hiểm, kết quả khám / xét nghiệm…
+
+1. central-brain (`brain-briefing store-catalog`, timer mỗi ngày) đọc danh sách tool GHI mà ví và Health khai báo qua MCP
+   (chỉ `tools/list`, không gọi tool nào), giữ các luồng có tool ghi thật, gửi danh mục sang `POST /internal/store-catalog`.
+   Bên nào không mở tool ghi (vd Health đang chế độ riêng tư) thì loại của bên đó không có trong danh mục.
+2. comm-radar (GPU rảnh, sau trích việc) cho LLM trên máy đọc thư theo đúng danh mục đó. Loại ngoài danh mục, trường
+   ngoài danh mục, con số không có trong thư đều bị bỏ. Thư mã xác thực / OTP luôn bị bỏ qua.
+3. central-brain (luật chủ động "store") đọc mục mới qua MCP `list_store_items` (đã ẩn danh), hỏi bạn trong chat. Bạn
+   đồng ý thì trợ lý đề xuất ghi qua MCP của ví / Health (propose_… / prepare_import) và chỉ ghi khi bạn duyệt thẻ.
+
+Bật: đặt cùng một chuỗi ngẫu nhiên ≥ 24 ký tự cho `STORE_TOKEN` (comm-radar, rồi `make up`) và `COMM_RADAR_STORE_TOKEN`
+(central-brain, rồi `sudo deploy/install-units.sh`); rồi bật ở web: **Thêm → Dữ liệu cần lưu** (mặc định tắt, đọc Gmail).
+
 ## 9. Sự cố thường gặp
 
 | Triệu chứng | Cách xử lý |
