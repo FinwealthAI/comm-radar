@@ -23,7 +23,7 @@ Hai dự án phải ở **cùng một máy** (central-brain gọi `127.0.0.1:871
 
 ```bash
 mkdir -p ~/workspace && cd ~/workspace
-git clone https://github.com/FinwealthAI/comm-radar.git
+git clone https://github.com/<your-org>/comm-radar.git
 cd comm-radar
 ```
 
@@ -117,7 +117,7 @@ là central-brain sẽ nối được.
 | địa chỉ `http://127.0.0.1:8710` | `COMM_RADAR_ALIASES_URL` (mặc định đã đúng) | central-brain `.env` |
 | `IPHONE_REMIND_URL=http://127.0.0.1:8720/remind`, `IPHONE_REMIND_TOKEN` | lấy **từ** central-brain: token = `COMM_RADAR_REMIND_TOKEN` do `deploy/phone-setup.sh` tạo (tuỳ chọn, mục 8b deploy/README.md) | comm-radar `.env` |
 
-home-wallet và health_finwealth không nối thẳng với comm-radar. Các dự án chỉ nói chuyện với nhau qua API/MCP, không
+home-wallet và home-health không nối thẳng với comm-radar. Các dự án chỉ nói chuyện với nhau qua API/MCP, không
 mở DB hay file của nhau.
 
 ## 7. Sự cố hay gặp
