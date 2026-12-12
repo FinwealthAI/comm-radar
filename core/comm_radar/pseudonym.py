@@ -1,8 +1,8 @@
 """Ẩn danh dữ liệu TRƯỚC khi ra MCP: central-brain có thể gửi kết quả tool lên LLM đám mây (Gemini).
 
 Ba lớp, theo thứ tự:
-1. Bảng bí danh `config/aliases.yaml` do chủ soạn (dùng chung với central-brain): tên/cách gọi, SĐT, email → bí danh
-   cố định. Tên của chủ (`me.aliases` trong radar.yaml) → "TÔI" nếu bảng không có.
+1. Bảng bí danh CHUNG do chủ soạn ở trang /aliases (alias_store.py, dùng chung với central-brain, ví, health): tên /
+   cách gọi, SĐT, email → bí danh cố định. Tên của chủ (`me.aliases` trong radar.yaml) → "TÔI" nếu bảng không có.
 2. Mẫu cố định: SĐT, email, số CCCD/CMND/hộ chiếu, số tài khoản (theo từ khoá đứng ngay trước).
 3. LLM CỤC BỘ dò phần còn sót (tên người, tổ chức nhỏ, địa chỉ). Chạy NỀN trong engine, kết quả lưu theo hash của văn
    bản sau lớp 1+2; lúc MCP được gọi chỉ tra bảng nên không chờ LLM.
@@ -145,14 +145,17 @@ def _strip_honorific(name: str) -> str:
 
 
 class Pseudonymizer:
-    """Một thể hiện cho cả tiến trình. Bảng bí danh tự nạp lại khi file đổi (so mtime) — sửa YAML không cần khởi động lại."""
+    """Một thể hiện cho cả tiến trình. Bảng bí danh tự nạp lại khi đổi: lấy từ `store` (bảng trong DB, so số phiên
+    bản) hoặc từ file YAML `table_path` (so mtime; chỉ còn dùng cho thử nghiệm và lệnh dòng lệnh cũ)."""
 
-    def __init__(self, db: Database, *, key: str, table_path: Path, me_names: list[str] | None = None) -> None:
+    def __init__(self, db: Database, *, key: str, table_path: Path | None = None, store: Any = None,
+                 me_names: list[str] | None = None) -> None:
         if len(key) < 24:
             raise ValueError("ALIAS_KEY phải ≥ 24 ký tự")
         self.db = db
         self._key = key.encode()
-        self.table_path = Path(table_path)
+        self.store = store
+        self.table_path = Path(table_path) if table_path is not None else None
         self._me_override = me_names
         self._mtime: float | None = -1.0
         self._me_sig: tuple[str, ...] = ()
@@ -166,21 +169,29 @@ class Pseudonymizer:
         raw = repo.kv_get(self.db, "me", {}) or {}
         return [str(a) for a in raw.get("aliases") or [] if str(a).strip()]
 
-    def _reload_if_changed(self) -> None:
+    def _signature(self) -> float | None:
+        if self.store is not None:
+            return float(self.store.version())
+        if self.table_path is None:
+            return None
         try:
-            mtime = self.table_path.stat().st_mtime
+            return self.table_path.stat().st_mtime
         except FileNotFoundError:
-            mtime = None
+            return None
+
+    def _reload_if_changed(self) -> None:
         me = tuple(self._me_names())
-        if mtime != self._mtime or me != self._me_sig:
+        if self._signature() != self._mtime or me != self._me_sig:
             self._compile()
 
     def _compile(self) -> None:
-        try:
-            self._mtime = self.table_path.stat().st_mtime
-        except FileNotFoundError:
-            self._mtime = None
-        entries = load_alias_table(self.table_path)  # lỗi cú pháp → ném ra, MCP báo lỗi (fail closed)
+        self._mtime = self._signature()
+        if self.store is not None:
+            entries = self.store.entries()
+        elif self.table_path is not None:
+            entries = load_alias_table(self.table_path)  # lỗi cú pháp → ném ra, MCP báo lỗi (fail closed)
+        else:
+            entries = []
         me = self._me_names()
         self._me_sig = tuple(me)
         known = {norm(n) for e in entries for n in e.names}

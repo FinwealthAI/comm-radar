@@ -30,5 +30,7 @@ Bốn dự án (central-brain, comm-radar, home-wallet / Ví (trước là priva
 chỉ lấy hay gửi dữ liệu của thành phần khác qua API / MCP mà bên kia mở ra, có token riêng và quyền tối thiểu.
 KHÔNG mở DB, file cấu hình, thư mục dữ liệu hay volume của dự án khác, kể cả chỉ đọc, kể cả làm "đường dự phòng".
 Cần dữ liệu mà bên kia chưa có API: thêm API bên đó (chỉ đọc, đúng phạm vi cần) rồi gọi, không đọc thẳng file.
-Ở đây: comm-radar mở MCP chỉ đọc, `POST /internal/alias-names` và `GET /internal/aliases` (token `NAMES_TOKEN`) cho
-central-brain; nhận việc / tin từ central-brain và iPhone qua `/internal/*`. Không đọc file của central-brain.
+Ở đây: comm-radar mở MCP chỉ đọc, `POST /internal/alias-names` (token `NAMES_TOKEN`) cho central-brain, và
+`GET /internal/aliases` (token `NAMES_TOKEN` hoặc `ALIASES_READ_TOKEN`) để central-brain, ví và health kéo bảng bí danh
+chung về; nhận việc / tin từ central-brain và iPhone qua `/internal/*`. Không đọc file của central-brain.
+Bảng bí danh chung nằm trong DB của comm-radar, chủ sửa ở trang web `/aliases`; dự án khác chỉ đọc qua API, giữ bản sao.

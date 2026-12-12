@@ -10,6 +10,7 @@ from typing import Any
 from starlette.applications import Starlette
 from starlette.routing import Mount
 
+from .alias_store import AliasStore
 from .api import bearer_ok, internal_routes
 from .bot import BotClient, RadarBot
 from .config import ConfigError, Settings
@@ -17,7 +18,7 @@ from .db import Database
 from .engine import Engine
 from .llm import LocalLLM
 from .mcp_server import build_mcp, mcp_http_app
-from .pseudonym import Pseudonymizer
+from .pseudonym import AliasTableError, Pseudonymizer
 from .pipeline.extractor import Extractor
 from .radar_config import apply_config, load_yaml
 from .web import Web
@@ -45,12 +46,20 @@ def check_secrets(settings: Settings) -> None:
             raise ConfigError(f"NAMES_TOKEN phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống = tắt)")
         if settings.names_token in (settings.internal_token, settings.mcp_read_token, settings.alias_key):
             raise ConfigError("NAMES_TOKEN phải khác INTERNAL_TOKEN, MCP_READ_TOKEN và ALIAS_KEY")
+    if settings.aliases_read_token:
+        if len(settings.aliases_read_token) < MIN_TOKEN_LEN:
+            raise ConfigError(f"ALIASES_READ_TOKEN phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống = tắt)")
+        if settings.aliases_read_token in (settings.internal_token, settings.mcp_read_token, settings.alias_key,
+                                           settings.names_token):
+            raise ConfigError("ALIASES_READ_TOKEN phải khác INTERNAL_TOKEN, MCP_READ_TOKEN, ALIAS_KEY và NAMES_TOKEN")
     if settings.phone_mail_token:
         if len(settings.phone_mail_token) < MIN_TOKEN_LEN:
             raise ConfigError(f"PHONE_MAIL_TOKEN phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống = tắt)")
-        others = (settings.internal_token, settings.mcp_read_token, settings.alias_key, settings.names_token)
+        others = (settings.internal_token, settings.mcp_read_token, settings.alias_key, settings.names_token,
+                  settings.aliases_read_token)
         if settings.phone_mail_token in others:
-            raise ConfigError("PHONE_MAIL_TOKEN phải khác INTERNAL_TOKEN, MCP_READ_TOKEN, ALIAS_KEY và NAMES_TOKEN")
+            raise ConfigError("PHONE_MAIL_TOKEN phải khác INTERNAL_TOKEN, MCP_READ_TOKEN, ALIAS_KEY, NAMES_TOKEN và "
+                              "ALIASES_READ_TOKEN")
 
 
 class _McpAuth:
@@ -100,7 +109,16 @@ def create_app(settings: Settings, *, db: Database | None = None, llm: LocalLLM 
     bot = None
     if settings.bot_token:
         bot = RadarBot(database, settings, bot_client or BotClient(settings.bot_token))
-    pz = Pseudonymizer(database, key=settings.alias_key, table_path=settings.aliases_file)
+    aliases = AliasStore(database)
+    try:
+        imported = aliases.import_file_once(settings.aliases_file)
+        if imported is not None:
+            log.info("Đã chép %s vào bảng bí danh chung: %s. Từ nay sửa ở trang /aliases.", settings.aliases_file.name,
+                     imported.summary())
+    except AliasTableError:
+        log.warning("%s lỗi cú pháp: chưa chép vào bảng bí danh chung (bên nhận giữ bản cũ / chặn gửi model)",
+                    settings.aliases_file.name)
+    pz = Pseudonymizer(database, key=settings.alias_key, store=aliases)
     engine = Engine(database, settings, Extractor(local_llm, settings.tz), bot, pseudonymizer=pz)
     if bot is not None:
         bot.health = engine.health
@@ -125,7 +143,7 @@ def create_app(settings: Settings, *, db: Database | None = None, llm: LocalLLM 
                 if own_db:
                     database.close()
 
-    web = Web(database, settings, engine.health)
-    routes = [*internal_routes(database, settings, engine.is_alive), Mount("/", app=web.app())]  # web đứng sau cùng
+    web = Web(database, settings, engine.health, aliases=aliases)
+    routes = [*internal_routes(database, settings, engine.is_alive, aliases), Mount("/", app=web.app())]  # web đứng sau cùng
     main = Starlette(routes=routes, lifespan=lifespan)
     return RadarApp(main=main, mcp=mcp_app, db=database, engine=engine)

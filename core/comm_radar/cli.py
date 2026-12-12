@@ -4,7 +4,7 @@
   comm-radar sync-config [--overwrite]   nạp config/radar.yaml vào DB (mặc định không đè sửa đổi từ web UI)
   comm-radar snapshot DEST         sao lưu DB (vẫn mã hoá bằng DB_KEY) ra file DEST
   comm-radar check-llm             kiểm tra LLM trên máy (endpoint riêng tư, model có, trả JSON được)
-  comm-radar aliases [--test TEXT]  liệt kê bí danh tự sinh (NG-/TC-) để chuyển vào config/aliases.yaml;
+  comm-radar aliases [--test TEXT]  liệt kê bí danh tự sinh (NG-/TC-) để đặt bí danh ở trang /aliases;
                                    --test: xem một câu sau bảng bí danh + mẫu cố định
 
 Biến môi trường đọc từ môi trường hoặc file .env (ENV_FILE=… để chỉ file khác); biến đã có không bị đè.
@@ -95,18 +95,21 @@ def cmd_sync_config(settings: Settings, overwrite: bool) -> None:
 
 
 def cmd_aliases(settings: Settings, test: str) -> None:
+    from .alias_store import AliasStore
     from .db import Database
     from .pseudonym import Pseudonymizer
 
     db = Database(settings.db_path, settings.db_key)
     try:
-        pz = Pseudonymizer(db, key=settings.alias_key, table_path=settings.aliases_file)
+        store = AliasStore(db)
+        pz = Pseudonymizer(db, key=settings.alias_key, store=store)
         if test:
             print(pz.deterministic(test))
             return
         rows = db.all("SELECT alias, kind, name, first_seen, last_seen FROM pii_aliases ORDER BY last_seen DESC")
-        print(f"Bảng bí danh: {settings.aliases_file} ({len(pz.entries)} mục) · chờ dò: {pz.pending_count()}")
-        print(f"Bí danh tự sinh ({len(rows)}) — muốn đặt tên dễ nhớ thì thêm vào bảng (alias mới + names: [tên]):")
+        state = f"phiên bản {store.version()}" if store.ready() else "CHƯA DÙNG (các dự án khác đang chặn hoặc giữ bản cũ)"
+        print(f"Bảng bí danh chung: {len(store.rows())} mục, {state} · chờ dò: {pz.pending_count()}")
+        print(f"Bí danh tự sinh ({len(rows)}) — muốn đặt tên dễ nhớ thì thêm ở trang /aliases:")
         for r in rows:
             print(f"  {r['alias']:9s} {r['kind']:6s} {r['name']}  (gặp lần cuối {r['last_seen'][:10]})")
     finally:
