@@ -245,15 +245,16 @@ def test_web_settings_and_log(watched, svc):
 
     with TestClient(_app(watched, svc), base_url=BASE) as client:
         page = client.get("/settings/approval", auth=AUTH)
-        assert page.status_code == 200 and "Luôn hỏi" in page.text and "mặc định từ .env" in page.text
+        assert page.status_code == 200 and "Luôn hỏi" in page.text and "mặc định từ .env" in page.text and "Gửi lên iPhone" in page.text
         csrf = re.search(r'name="csrf" value="([0-9a-f]+)"', page.text)[1]
         assert client.post("/settings/approval", auth=AUTH, data={"mode": "auto"}).status_code == 403   # thiếu CSRF
         r = client.post("/settings/approval", auth=AUTH, headers=ORIGIN, follow_redirects=False,
                         data={"csrf": csrf, "mode": "auto_high", "min_confidence": "0,9", "handoff": "1",
-                              "domain:personal": "ask", "kind:requested": ""})
+                              "domain:personal": "ask", "kind:requested": "", "remind_auto": "1"})
         assert r.status_code == 303
         p = approval.load(watched, svc)
         assert p.mode == "auto_high" and p.min_confidence == 0.9 and p.handoff and p.overrides == {"domain:personal": "ask"}
+        assert p.remind_auto and not p.remind_manual and not p.remind_due_only
         assert "Tự nhận khi độ tin cậy cao" in client.get("/settings/approval", auth=AUTH).text
 
         tid = _candidate(watched)
@@ -284,3 +285,33 @@ def test_mcp_list_handoff_tasks_is_read_only_and_pseudonymized(watched, svc):
     text = str(result)
     assert '"handoff": "ready"' in text or "'handoff': 'ready'" in text
     assert "Anh Hùng" not in text                                         # tên thật không ra MCP
+
+
+# ------------------------------------------------------------------ cài đặt gửi lên iPhone
+
+
+def test_iphone_settings_manual_auto_and_due_only(watched, settings):
+    s = dataclasses.replace(settings, iphone_remind_url="http://127.0.0.1:8720/remind", iphone_remind_token="r" * 32)
+    # mặc định như cũ: nhận tay và tự nhận đều gửi
+    t1 = _candidate(watched)
+    apply_task_action(watched, t1, "accept", source="web", iphone=True)
+    assert repo.iphone_queued(watched, t1)
+
+    approval.save(watched, s, {"mode": "auto", "remind_manual": False, "remind_auto": True, "remind_due_only": True})
+    p = approval.load(watched, s)
+    assert not p.remind_manual and p.remind_auto and p.remind_due_only
+    t2 = _candidate(watched)
+    apply_task_action(watched, t2, "accept", source="web", iphone=True)
+    assert not repo.iphone_queued(watched, t2)                             # tắt khi nhận tay
+    d = approval.decide(p, repo.get_task(watched, t2), mcp_visible=True)
+    t3 = _candidate(watched)                                               # không có hạn → không gửi
+    approval.auto_accept(watched, s, t3, d)
+    assert not repo.iphone_queued(watched, t3)
+    t4 = _candidate(watched, deadline_at="2026-12-20T10:00:00+00:00")
+    approval.auto_accept(watched, s, t4, d)
+    assert repo.iphone_queued(watched, t4)
+
+    approval.save(watched, s, {"mode": "auto", "remind_auto": False})
+    t5 = _candidate(watched, deadline_at="2026-12-20T10:00:00+00:00")
+    approval.auto_accept(watched, s, t5, d)
+    assert repo.get_task(watched, t5)["status"] == "open" and not repo.iphone_queued(watched, t5)

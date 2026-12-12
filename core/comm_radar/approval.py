@@ -34,6 +34,7 @@ DOMAIN_KEYS = ("thp", "finwealth", "private_finance", "health", "personal", "oth
 DOMAIN_LABEL = {"thp": "THP / khách hàng", "finwealth": "Finwealth", "private_finance": "Ví / tài chính cá nhân",
                 "health": "Sức khoẻ", "personal": "Cá nhân", "other": "Khác"}
 KV_KEY = "approval"
+REMIND_KEYS = ("remind_manual", "remind_auto", "remind_due_only")
 
 # trạng thái giao việc: ready (chờ central-brain nhận) → claimed → done | failed | skipped; cancelled = chủ rút lại
 HANDOFF_STATES = ("ready", "claimed", "done", "failed", "skipped", "cancelled")
@@ -58,6 +59,10 @@ class Policy:
     mode: str = "ask"
     min_confidence: float = 0.85
     handoff: bool = True  # việc tự nhận → giao central-brain chuẩn bị
+    # gửi lên iPhone (lời nhắc qua dịch vụ phone của central-brain, chỉ khi có IPHONE_REMIND_URL)
+    remind_manual: bool = True  # khi bạn bấm Nhận / Đang làm
+    remind_auto: bool = True  # khi việc được tự nhận
+    remind_due_only: bool = False  # chỉ việc có hạn
     overrides: dict[str, str] = field(default_factory=dict)  # "domain:thp" | "kind:requested" → chế độ
 
     def mode_for(self, task: dict[str, Any]) -> str:
@@ -91,8 +96,9 @@ def _clean(raw: dict[str, Any], base: Policy) -> Policy:
     allowed = {f"domain:{d}" for d in DOMAIN_KEYS} | {f"kind:{k}" for k in KIND_KEYS}
     over = raw.get("overrides") if isinstance(raw.get("overrides"), dict) else {}
     overrides = {k: v for k, v in over.items() if k in allowed and v in MODES}
+    flags = {k: bool(raw.get(k, getattr(base, k))) for k in REMIND_KEYS}
     handoff = raw.get("handoff", base.handoff)
-    return Policy(mode=mode, min_confidence=round(conf, 2), handoff=bool(handoff), overrides=overrides)
+    return Policy(mode=mode, min_confidence=round(conf, 2), handoff=bool(handoff), overrides=overrides, **flags)
 
 
 def load(db: Database, settings: Settings) -> Policy:
@@ -106,6 +112,16 @@ def save(db: Database, settings: Settings, raw: dict[str, Any]) -> Policy:
     policy = _clean(raw, defaults(settings))
     repo.kv_set(db, KV_KEY, asdict(policy))
     return policy
+
+
+def iphone_wanted(db: Database, task: dict[str, Any], *, auto: bool) -> bool:
+    """Cài đặt "Gửi lên iPhone" có cho xếp lời nhắc cho việc này không (chưa xét IPHONE_REMIND_URL).
+    Mặc định như cũ: mọi việc vừa nhận đều gửi."""
+    raw = repo.kv_get(db, KV_KEY)
+    p = _clean(raw, Policy()) if isinstance(raw, dict) else Policy()
+    if not (p.remind_auto if auto else p.remind_manual):
+        return False
+    return not p.remind_due_only or bool(task.get("deadline_at"))
 
 
 def reset(db: Database) -> None:
@@ -157,7 +173,8 @@ def auto_accept(db: Database, settings: Settings, task_id: int, decision: Decisi
         note += " · giao central-brain " + ("soạn nháp" if decision.handoff_kind == "draft" else "chuẩn bị")
     with db.tx():
         repo.update_task(db, task_id, fields, event="auto_accepted", note=note)
-        if settings.iphone_remind_url and not repo.iphone_queued(db, task_id):
+        if (settings.iphone_remind_url and iphone_wanted(db, task, auto=True)
+                and not repo.iphone_queued(db, task_id)):
             repo.enqueue(db, repo.IPHONE_KIND, task_id=task_id, note="tự nhận")
     return True
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from . import repo
+from . import approval, repo
 from .db import Database
 from .util import iso, utcnow
 
@@ -115,7 +115,8 @@ def apply_task_action(db: Database, task_id: int, action: str, *, source: str,
         note = f"{source} · {FEEDBACK[fb]}"
     with db.tx():
         repo.update_task(db, task_id, fields, event=event, note=note)
-        if iphone and new_status in ("open", "in_progress") and not repo.iphone_queued(db, task_id):
+        if (iphone and new_status in ("open", "in_progress") and approval.iphone_wanted(db, task, auto=False)
+                and not repo.iphone_queued(db, task_id)):
             repo.enqueue(db, repo.IPHONE_KIND, task_id=task_id, note=source)
             toast += " · đã gửi sang Lời nhắc iPhone"
     return True, toast, repo.get_task(db, task_id)
