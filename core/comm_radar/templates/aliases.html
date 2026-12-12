@@ -5,14 +5,8 @@
 {% block sub %}<div class="sub">{{ rows|length }} bí danh{% if updated_at %} · sửa lần cuối {{ updated_at|ago }}{% endif %}</div>{% endblock %}
 {% block body %}
 <p class="banner info">Bảng chung cho cả hệ thống: comm-radar, central-brain, ví và health lấy bảng này qua API (vài phút một lần).
-Tên có trong bảng được thay bằng bí danh trước khi gửi ra AI đám mây. Tên <b>không có</b> trong bảng thì central-brain
-gửi nguyên văn lên Gemini; comm-radar vẫn tự che bằng mã NG-… khi ra MCP.</p>
-{% if not ready %}
-<p class="banner">Chưa có bảng: central-brain đang chặn gửi model đám mây cho tới khi có bảng.
-Thêm bí danh đầu tiên, hoặc bấm “Dùng bảng này” nếu bạn muốn chạy với bảng rỗng.</p>
-<form method="post" action="/aliases/ready"><input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="actions"><button class="btn">Dùng bảng này</button></div></form>
-{% endif %}
+Thứ tự ở mọi dự án: tên có trong bảng này → bí danh ở đây; không có thì dùng bí danh riêng của dự án đó (nếu đặt);
+không ai đặt bí danh thì tên được gửi <b>nguyên văn</b> lên AI đám mây. Số điện thoại, email, số tài khoản vẫn được che.</p>
 
 <div class="section-title">{{ "Sửa bí danh" if edit else "Thêm bí danh" }}</div>
 <article class="card" id="form">

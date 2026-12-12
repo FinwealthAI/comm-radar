@@ -135,7 +135,8 @@ def test_alias_table_for_central_brain(watched, svc):
     app = create_app(on, db=watched, llm=fake_llm(on, []), bot_client=FakeTelegram().client(), run_engine=False)
     auth = {"authorization": f"Bearer {NAMES}"}
     with TestClient(app) as client:
-        assert client.get("/internal/aliases", headers=auth).status_code == 404  # chưa có bảng: không trả bảng rỗng
+        empty = client.get("/internal/aliases", headers=auth)  # chưa ai đặt bí danh: bảng rỗng (các dự án gửi tên thật)
+        assert empty.status_code == 200 and empty.json()["entries"] == []
         store = AliasStore(watched)
         store.save({"alias": "KH-A", "names": ["Anh Hùng"], "phones": ["0901234567"]})
         store.save({"alias": "Boss", "names": ["anh Nam"], "display": "Nam", "note": "chỉ hiện ở comm-radar"})
@@ -225,14 +226,14 @@ def test_mcp_read_only(watched, svc):
         assert tasks["tasks"][0]["id"] == tid and "pending_pseudonymization" not in tasks
         t = tasks["tasks"][0]
         assert (t["title"], t["requester"], t["chat"]) == ("Gửi báo cáo cho KH-A", "KH-A", "Nhóm-01")
-        assert t["quote"] == f"em gửi anh báo cáo nhé, gọi chị {thao} [SĐT]"
-        assert all(x not in dump for x in ("Hùng", "Thảo", "0912345678", "Nhóm VIP"))
+        assert t["quote"] == "em gửi anh báo cáo nhé, gọi chị Thảo [SĐT]"   # chưa có bí danh → tên thật
+        assert all(x not in dump for x in ("Hùng", "0912345678", "Nhóm VIP"))
         assert call("list_tasks", {"requester": "KH-A"})["count"] == 1     # lọc theo bí danh → tên thật trong DB
         assert call("list_tasks", {"requester": "KH-Z"})["count"] == 0
 
         found = call("search_recent_discussions", {"query": "huong dan"})
         assert found["count"] == 1 and "CHƯA KIỂM CHỨNG" in found["note"]
-        assert found["messages"][0]["text"].endswith(f"KH-A nhờ chị {thao}")
+        assert found["messages"][0]["text"].endswith("KH-A nhờ chị Thảo")
         assert call("search_recent_discussions", {"query": f"{thao} KH-A"})["count"] == 1
         assert call("search_recent_discussions", {"query": "xoá", "chat_name": "Nhóm-01"})["count"] == 1
         assert call("get_radar_health", {})["llm"]["model"] == svc.llm_model

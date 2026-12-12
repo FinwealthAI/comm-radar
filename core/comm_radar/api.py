@@ -8,8 +8,9 @@
   Chỉ cho alias-guard (central-brain) đổi bí danh tự sinh về tên trong tin GỬI CHỦ; không liệt kê toàn bảng tự sinh.
 - GET /internal/aliases → {"entries": [...], "version": n, "updated_at": "…"} — Bearer NAMES_TOKEN (central-brain) hoặc
   ALIASES_READ_TOKEN (ví, health; chỉ đọc được đúng bảng này). Bảng bí danh CHUNG do chủ soạn ở trang /aliases
-  (alias_store.py). Các thành phần khác kéo về và giữ bản sao, không đọc thẳng DB của comm-radar. Chưa có bảng → 404
-  để bên nhận giữ bản cũ / chặn, không coi là bảng rỗng.
+  (alias_store.py). Các thành phần khác kéo về và giữ bản sao, không đọc thẳng DB của comm-radar. Bảng rỗng vẫn trả
+  200 (chưa ai đặt bí danh → các dự án gửi tên nguyên văn). 404 chỉ khi config/aliases.yaml cũ chưa chép được (lỗi cú
+  pháp): bên nhận giữ bản cũ / chặn.
 - GET  /healthz            200 {"ok": true} | 503 — không lộ dữ liệu (cho deadman.sh/uptime check)
 """
 
@@ -167,9 +168,11 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         header = request.headers.get("authorization")
         if not (bearer_ok(header, settings.names_token) or bearer_ok(header, settings.aliases_read_token)):
             return unauthorized()
-        if aliases is None or not aliases.ready():  # bên nhận phải giữ bản cũ / chặn gửi model, không coi là bảng rỗng
+        if aliases is None or aliases.import_pending(settings.aliases_file):  # bảng cũ chưa chép được: bên nhận giữ bản cũ
             return JSONResponse({"error": "no_table", "message": "comm-radar chưa có bảng bí danh (mở trang /aliases)"},
                                 status_code=404)
+        # Bảng rỗng là bảng thật: chưa ai đặt bí danh thì các dự án gửi tên nguyên văn (thứ tự: bảng chung → bí danh
+        # riêng của từng dự án → tên thật).
         return JSONResponse({"entries": aliases.api_entries(), "version": aliases.version(),
                              "updated_at": aliases.updated_at()})
 

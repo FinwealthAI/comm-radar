@@ -197,7 +197,7 @@ class AliasStore:
         return bool(gone)
 
     def mark_ready(self) -> None:
-        """Chủ xác nhận bảng (kể cả rỗng) là bảng thật: bên nhận thôi chặn vì 'chưa có bảng'."""
+        """Chủ xác nhận bảng (kể cả rỗng) là bảng thật, kể cả khi file aliases.yaml cũ lỗi: API thôi trả 404."""
         with self.db.tx():
             self._bump()
 
@@ -287,6 +287,11 @@ class AliasStore:
         rep = self.import_entries(items)
         rep.skipped.extend(rep_skip)
         return rep
+
+    def import_pending(self, path: Path) -> bool:
+        """Có config/aliases.yaml cũ nhưng chưa chép được (lỗi cú pháp) và chủ chưa sửa bảng ở /aliases: bí danh chủ đã
+        soạn đang nằm ngoài bảng → bên nhận giữ bản cũ / chặn thay vì gửi tên nguyên văn."""
+        return not self.ready() and repo.kv_get(self.db, KV_IMPORTED) is None and path.exists()
 
     def import_file_once(self, path: Path) -> ImportReport | None:
         """Lần đầu chạy bản có bảng trong DB: chép config/aliases.yaml (nếu có). Chạy lại không làm gì.
