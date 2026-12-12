@@ -37,9 +37,11 @@ from starlette.templating import Jinja2Templates
 
 from . import repo
 from . import feedback as fb
+from .alias_store import AliasStore
 from .actions import ACTIONS, DISMISS_REASONS, FEEDBACK, STATUS_LABEL, apply_task_action, visible_actions
 from .config import Settings
 from .db import Database
+from .pseudonym import AliasTableError
 from .radar_config import DOMAIN_TAGS
 from .util import iso, norm, parse_iso, utcnow
 
@@ -309,8 +311,10 @@ class WebGuard:
 
 
 class Web:
-    def __init__(self, db: Database, settings: Settings, health: Callable[[], dict[str, Any]]) -> None:
+    def __init__(self, db: Database, settings: Settings, health: Callable[[], dict[str, Any]],
+                 aliases: Any = None) -> None:
         self.db = db
+        self.aliases = aliases if aliases is not None else AliasStore(db)
         self.settings = settings
         self.health = health
         self.auth = WebAuth(settings)
@@ -672,6 +676,79 @@ class Web:
                          person=" ".join(data.get("person", "").split())[:100], source="web")
         return self.done(request, "/contacts", "Đã lưu")
 
+    # ------------------------------------------------------------------ bảng bí danh chung
+    async def alias_page(self, request: Request) -> Response:
+        store = self.aliases
+        edit = None
+        raw_id = request.query_params.get("edit", "")
+        if raw_id.isdigit():
+            edit = store.get(int(raw_id))
+        prefill = " ".join(request.query_params.get("name", "").split())[:100]
+        imported = repo.kv_get(self.db, "alias_table_imported")
+        return self.render(request, "aliases.html", rows=store.rows(), edit=edit, prefill=prefill,
+                           unaliased=store.unaliased(), ready=store.ready(), version=store.version(),
+                           updated_at=store.updated_at(), imported=imported,
+                           old_file=self.settings.aliases_file.name if self.settings.aliases_file.exists() else "",
+                           nav="more", autoreload=False)
+
+    async def alias_save(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        raw_id = data.get("id", "")
+        try:
+            self.aliases.save({k: data.get(k, "") for k in ("alias", "names", "phones", "emails", "display", "note")},
+                              int(raw_id) if raw_id.isdigit() else None)
+        except AliasTableError as e:
+            back = f"/aliases?edit={raw_id}" if raw_id.isdigit() else "/aliases"
+            return self.done(request, back, f"Chưa lưu: {e}", ok=False)
+        return self.done(request, "/aliases", "Đã lưu. Các dự án khác nhận bản mới trong vài phút.")
+
+    async def alias_delete(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        ok = self.aliases.delete(int(request.path_params["entry_id"]))
+        return self.done(request, "/aliases", "Đã xoá. Tên đó từ nay đi nguyên văn ở các dự án không tự che."
+                         if ok else "Mục này không còn", ok=ok)
+
+    async def alias_import(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        text = data.get("text", "")
+        try:
+            if data.get("kind") == "file":
+                if not self.settings.aliases_file.exists():
+                    return self.done(request, "/aliases", "Không thấy file bảng cũ", ok=False)
+                report = self.aliases.import_yaml_text(self.settings.aliases_file.read_text(encoding="utf-8"))
+            elif data.get("kind") == "yaml":
+                report = self.aliases.import_yaml_text(text)
+            else:
+                report = self.aliases.import_pairs_text(text)
+        except AliasTableError as e:
+            return self.done(request, "/aliases", f"Chưa nhập: {e}", ok=False)
+        msg = "Đã nhập: " + report.summary()
+        if report.conflicts:
+            msg += ". Trùng: " + "; ".join(report.conflicts[:5])
+        if report.skipped:
+            msg += ". Bỏ qua: " + "; ".join(report.skipped[:5])
+        return self.done(request, "/aliases", msg)
+
+    async def alias_ignore(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        self.aliases.ignore(data.get("name", ""), on=data.get("undo") != "1")
+        return self.done(request, "/aliases", "Đã ẩn tên này khỏi danh sách")
+
+    async def alias_ready(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        self.aliases.mark_ready()
+        return self.done(request, "/aliases", "Đã dùng bảng này (kể cả khi rỗng) cho các dự án khác")
+
     # ------------------------------------------------------------------ connector
     async def connectors(self, request: Request) -> Response:
         import qrcode
@@ -812,6 +889,12 @@ class Web:
             Route("/chats/{chat_pk:int}/set", self.chat_set, methods=["POST"]),
             Route("/contacts", self.contacts),
             Route("/contacts/{contact_id:int}", self.contact_edit, methods=["POST"]),
+            Route("/aliases", self.alias_page),
+            Route("/aliases/save", self.alias_save, methods=["POST"]),
+            Route("/aliases/import", self.alias_import, methods=["POST"]),
+            Route("/aliases/ignore", self.alias_ignore, methods=["POST"]),
+            Route("/aliases/ready", self.alias_ready, methods=["POST"]),
+            Route("/aliases/{entry_id:int}/delete", self.alias_delete, methods=["POST"]),
             Route("/connectors", self.connectors),
             Route("/extractions", self.extractions),
             Route("/extractions/{extraction_id:int}/label", self.extraction_label, methods=["POST"]),

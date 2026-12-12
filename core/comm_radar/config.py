@@ -79,6 +79,7 @@ class Settings:
     internal_token: str          # connector -> core
     mcp_read_token: str          # central-brain -> /mcp (chỉ tool đọc)
     names_token: str             # alias-guard -> /internal/alias-names (NG-xxxxx → tên, chỉ để hiện cho chủ); trống = tắt
+    aliases_read_token: str      # ví, health -> GET /internal/aliases (CHỈ đọc bảng bí danh chung); trống = tắt
     phone_mail_token: str        # Phím tắt iPhone -> /internal/phone-mail (chỉ gửi thư lên); trống = tắt
     web_user: str
     web_password: str
@@ -109,7 +110,7 @@ class Settings:
     ignore_chat_ids: tuple[str, ...]
     # ẩn danh trước khi ra MCP (pseudonym.py)
     alias_key: str               # HMAC cho bí danh tự sinh (NG-xxxxx) — giữ cố định, đổi là đổi hết bí danh
-    aliases_file: Path           # bảng bí danh do chủ soạn (dùng chung với central-brain)
+    aliases_file: Path           # bảng bí danh cũ (YAML): chỉ đọc MỘT lần để chép vào bảng chung trong DB
     pii_prefetch_days: int       # dò trước tin của N ngày gần nhất để MCP ít gặp "chưa ẩn danh xong"
     # LLM (chỉ máy riêng)
     llm_base_url: str
@@ -143,6 +144,7 @@ class Settings:
             internal_token=env("INTERNAL_TOKEN"),
             mcp_read_token=env("MCP_READ_TOKEN"),
             names_token=env("NAMES_TOKEN"),
+            aliases_read_token=env("ALIASES_READ_TOKEN"),
             phone_mail_token=env("PHONE_MAIL_TOKEN"),
             web_user=env("WEB_USER", "admin"),
             web_password=env("WEB_PASSWORD"),

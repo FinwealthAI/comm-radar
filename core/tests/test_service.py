@@ -125,28 +125,57 @@ def test_alias_names_lookup(watched, svc):
 
 
 def test_alias_table_for_central_brain(watched, svc):
-    """central-brain chép bảng bí danh qua API (GET /internal/aliases), không đọc thẳng config/aliases.yaml."""
-    on = dataclasses.replace(svc, names_token=NAMES)
+    """Các dự án khác kéo bảng bí danh chung qua API (GET /internal/aliases), không đọc thẳng DB / file của comm-radar."""
+    from comm_radar.alias_store import AliasStore
+
+    reader = "doc-bang-bi-danh-" + "r" * 16
+    on = dataclasses.replace(svc, names_token=NAMES, aliases_read_token=reader)
+    if svc.aliases_file.exists():
+        svc.aliases_file.unlink()
     app = create_app(on, db=watched, llm=fake_llm(on, []), bot_client=FakeTelegram().client(), run_engine=False)
     auth = {"authorization": f"Bearer {NAMES}"}
     with TestClient(app) as client:
-        if svc.aliases_file.exists():
-            svc.aliases_file.unlink()
         assert client.get("/internal/aliases", headers=auth).status_code == 404  # chưa có bảng: không trả bảng rỗng
-        svc.aliases_file.write_text('entries:\n  - {alias: KH-A, names: ["Anh Hùng"], phones: ["0901234567"]}\n'
-                                    '  - {alias: Boss, names: ["anh Nam"], display: "Nam"}\n', encoding="utf-8")
+        store = AliasStore(watched)
+        store.save({"alias": "KH-A", "names": ["Anh Hùng"], "phones": ["0901234567"]})
+        store.save({"alias": "Boss", "names": ["anh Nam"], "display": "Nam", "note": "chỉ hiện ở comm-radar"})
         for tok in ("", INTERNAL, MCP_TOKEN):
             assert client.get("/internal/aliases", headers={"authorization": f"Bearer {tok}"}).status_code == 401
-        r = client.get("/internal/aliases", headers=auth)
-        assert r.status_code == 200
-        assert r.json() == {"entries": [{"alias": "KH-A", "names": ["Anh Hùng"], "phones": ["0901234567"], "emails": []},
-                                        {"alias": "Boss", "names": ["anh Nam"], "phones": [], "emails": [], "display": "Nam"}]}
-        svc.aliases_file.write_text("entries: [ {alias: ", encoding="utf-8")
-        bad = client.get("/internal/aliases", headers=auth)
-        assert bad.status_code == 503 and "Anh" not in bad.text
+        for tok in (NAMES, reader):
+            r = client.get("/internal/aliases", headers={"authorization": f"Bearer {tok}"})
+            assert r.status_code == 200
+            body = r.json()
+            assert body["entries"] == [
+                {"alias": "Boss", "names": ["anh Nam"], "phones": [], "emails": [], "display": "Nam"},
+                {"alias": "KH-A", "names": ["Anh Hùng"], "phones": ["0901234567"], "emails": []}]
+            assert body["version"] == 2 and body["updated_at"]
+        # token đọc bảng KHÔNG đổi được bí danh tự sinh về tên
+        assert client.post("/internal/alias-names", json={"aliases": ["NG-ABCDE"]},
+                           headers={"authorization": f"Bearer {reader}"}).status_code == 401
     off = create_app(svc, db=watched, llm=fake_llm(svc, []), bot_client=FakeTelegram().client(), run_engine=False)
-    with TestClient(off) as client:  # không đặt NAMES_TOKEN = tắt
+    with TestClient(off) as client:  # không đặt NAMES_TOKEN / ALIASES_READ_TOKEN = tắt
         assert client.get("/internal/aliases", headers=auth).status_code == 401
+
+
+def test_old_alias_file_copied_once_at_start(watched, svc):
+    """Bản cũ để bảng ở config/aliases.yaml: lần đầu chạy chép vào DB, sau đó sửa file không còn tác dụng."""
+    on = dataclasses.replace(svc, names_token=NAMES)
+    svc.aliases_file.write_text('entries:\n  - {alias: KH-A, names: ["Anh Hùng"]}\n', encoding="utf-8")
+    auth = {"authorization": f"Bearer {NAMES}"}
+    app = create_app(on, db=watched, llm=fake_llm(on, []), bot_client=FakeTelegram().client(), run_engine=False)
+    with TestClient(app) as client:
+        assert [e["alias"] for e in client.get("/internal/aliases", headers=auth).json()["entries"]] == ["KH-A"]
+    svc.aliases_file.write_text("entries: [ {alias: ", encoding="utf-8")
+    again = create_app(on, db=watched, llm=fake_llm(on, []), bot_client=FakeTelegram().client(), run_engine=False)
+    with TestClient(again) as client:
+        assert [e["alias"] for e in client.get("/internal/aliases", headers=auth).json()["entries"]] == ["KH-A"]
+
+
+def test_alias_read_token_must_be_distinct(watched, svc):
+    for bad in ("ngan", INTERNAL, NAMES):
+        with pytest.raises(ConfigError, match="ALIASES_READ_TOKEN"):
+            create_app(dataclasses.replace(svc, names_token=NAMES, aliases_read_token=bad), db=watched,
+                       llm=fake_llm(svc, []), bot_client=FakeTelegram().client(), run_engine=False)
 
 
 def _rpc(client, method, params=None, token=MCP_TOKEN, headers=HOST):

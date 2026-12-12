@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Bí danh · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Bí danh{% endblock %}
+{% block sub %}<div class="sub">{{ rows|length }} bí danh{% if updated_at %} · sửa lần cuối {{ updated_at|ago }}{% endif %}</div>{% endblock %}
+{% block body %}
+<p class="banner info">Bảng chung cho cả hệ thống: comm-radar, central-brain, ví và health lấy bảng này qua API (vài phút một lần).
+Tên có trong bảng được thay bằng bí danh trước khi gửi ra AI đám mây. Tên <b>không có</b> trong bảng thì central-brain
+gửi nguyên văn lên Gemini; comm-radar vẫn tự che bằng mã NG-… khi ra MCP.</p>
+{% if not ready %}
+<p class="banner">Chưa có bảng: central-brain đang chặn gửi model đám mây cho tới khi có bảng.
+Thêm bí danh đầu tiên, hoặc bấm “Dùng bảng này” nếu bạn muốn chạy với bảng rỗng.</p>
+<form method="post" action="/aliases/ready"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="actions"><button class="btn">Dùng bảng này</button></div></form>
+{% endif %}
+
+<div class="section-title">{{ "Sửa bí danh" if edit else "Thêm bí danh" }}</div>
+<article class="card" id="form">
+  <form method="post" action="/aliases/save">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+    <div class="card-body fields">
+      <label class="field"><span>Bí danh <span class="muted">· vd KH-A, Sếp, Mẹ</span></span>
+        <input name="alias" value="{{ edit.alias if edit else '' }}" maxlength="40" required></label>
+      <label class="field"><span>Các cách gọi <span class="muted">· mỗi dòng một cách: họ tên đầy đủ, tên ngắn, biệt danh</span></span>
+        <textarea name="names" rows="3">{{ edit.names|join('\n') if edit else prefill }}</textarea></label>
+      <details class="more" {% if edit and (edit.phones or edit.emails or edit.display or edit.note) %}open{% endif %}>
+        <summary>SĐT, email, ghi chú</summary>
+        <div class="fields">
+          <label class="field"><span>Số điện thoại <span class="muted">· mỗi dòng một số</span></span>
+            <textarea name="phones" rows="2">{{ edit.phones|join('\n') if edit else '' }}</textarea></label>
+          <label class="field"><span>Email <span class="muted">· mỗi dòng một địa chỉ</span></span>
+            <textarea name="emails" rows="2">{{ edit.emails|join('\n') if edit else '' }}</textarea></label>
+          <label class="field"><span>Tên hiển thị trong tin gửi bạn <span class="muted">· trống = cách gọi đầu tiên</span></span>
+            <input name="display" value="{{ edit.display if edit else '' }}" maxlength="100"></label>
+          <label class="field"><span>Ghi chú <span class="muted">· chỉ hiện ở đây</span></span>
+            <input name="note" value="{{ edit.note if edit else '' }}" maxlength="300"></label>
+        </div>
+      </details>
+    </div>
+    <div class="actions">
+      {% if edit %}<a class="btn" href="/aliases">Huỷ</a>{% endif %}
+      <button class="btn primary">Lưu</button>
+    </div>
+  </form>
+</article>
+
+{% if unaliased %}
+<div class="section-title">Tên chưa có bí danh ({{ unaliased|length }})</div>
+<p class="small muted">Tên người LLM trên máy tìm thấy trong tin 30 ngày qua mà bảng chưa có. Các tên này đang đi nguyên văn
+lên AI đám mây qua central-brain.</p>
+<div class="list">
+  {% for u in unaliased %}
+  <div class="row">
+    <div class="grow">{{ u.name }}<div class="small muted">gặp {{ u.last_seen|ago }} · comm-radar đang che là {{ u.auto_alias }}</div></div>
+    <a class="btn sm primary" href="/aliases?name={{ u.name|urlencode }}#form">Đặt bí danh</a>
+    <form method="post" action="/aliases/ignore"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="name" value="{{ u.name }}"><button class="btn sm btn-dismiss">Bỏ qua</button></form>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="section-title">Bảng hiện tại</div>
+{% for r in rows %}
+<article class="card">
+  <div class="card-body">
+    <div class="task-head"><span class="pill accent">{{ r.alias }}</span>
+      <span class="small muted">{{ r.updated_at|ago }}</span></div>
+    <div>{{ r.names|join(' · ') or '—' }}</div>
+    {% if r.phones or r.emails %}<div class="small muted">{{ (r.phones + r.emails)|join(' · ') }}</div>{% endif %}
+    {% if r.note %}<div class="small muted">{{ r.note }}</div>{% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn sm" href="/aliases?edit={{ r.id }}#form">Sửa</a>
+    <details class="more">
+      <summary class="btn sm btn-dismiss">Xoá…</summary>
+      <form method="post" action="/aliases/{{ r.id }}/delete" class="card-body">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p class="small">Xoá bí danh {{ r.alias }}? Tên của mục này sẽ đi nguyên văn ở các dự án không tự che.</p>
+        <button class="btn sm btn-dismiss">Xoá hẳn</button></form>
+    </details>
+  </div>
+</article>
+{% else %}
+<div class="empty">Chưa có bí danh nào.</div>
+{% endfor %}
+
+<div class="section-title">Nhập nhiều mục</div>
+<article class="card">
+  <form method="post" action="/aliases/import">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="card-body fields">
+      <p class="small muted">Gộp vào bảng, không xoá mục nào. Tên đã thuộc bí danh khác thì giữ nguyên và báo lại.
+      Dán giá trị <code>MCP_MEMBER_ALIASES</code> cũ của ví hoặc health (<code>Họ tên=Bí danh, …</code>), hoặc YAML
+      dạng <code>entries:</code>.</p>
+      <label class="field"><span>Dạng</span>
+        <select name="kind"><option value="pairs">Họ tên=Bí danh, …</option><option value="yaml">YAML (entries:)</option></select></label>
+      <textarea name="text" rows="4"></textarea>
+    </div>
+    <div class="actions"><button class="btn">Nhập</button></div>
+  </form>
+  {% if old_file %}
+  <form method="post" action="/aliases/import" class="card-body">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="file">
+    <p class="small muted">{% if imported %}Đã chép {{ imported.entries }} mục từ {{ imported.from }} {{ imported.at|ago }}.{% endif %}
+    File cũ vẫn còn trên máy; sửa file đó không còn tác dụng.</p>
+    <button class="btn sm">Gộp lại từ {{ old_file }}</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

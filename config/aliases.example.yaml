@@ -1,8 +1,10 @@
-# Bảng bí danh: chép thành config/aliases.yaml, chmod 600 (file chứa tên thật, đã có trong .gitignore).
-# Dùng chung cho:
+# Bảng bí danh soạn sẵn (TUỲ CHỌN): chép thành config/aliases.yaml, chmod 600 (file chứa tên thật, đã có trong .gitignore).
+# comm-radar chép file này vào DB ở LẦN CHẠY ĐẦU rồi thôi đọc. Từ đó thêm / sửa / xoá ở trang web /aliases;
+# sửa file này không còn tác dụng (muốn gộp lại: trang /aliases › "Gộp lại từ aliases.yaml", không mất mục nào).
+# Bảng chung dùng cho:
 #   - comm-radar: thay tên thật bằng bí danh trong MỌI dữ liệu trả qua MCP;
-#   - central-brain: thay tên thật → bí danh trước khi gửi Gemini, và bí danh → tên thật khi trả lời bạn trên Telegram.
-# Sửa xong có hiệu lực ngay (comm-radar tự nạp lại khi file đổi).
+#   - central-brain: thay tên thật → bí danh trước khi gửi Gemini, và bí danh → tên thật khi trả lời bạn trên Telegram;
+#   - ví và health: che tên người nhà bằng bí danh trước khi trả qua MCP.
 #
 # Mỗi mục:
 #   alias   bí danh hiện ra ngoài. Nên ngắn, không trùng từ thường (vd KH-A, DN-03, Sếp-D, Boss).
@@ -16,7 +18,7 @@
 #
 # Tên của bạn (me.aliases trong radar.yaml) tự thành "TÔI" nếu bảng không khai.
 # Tên LLM trên máy tìm thấy mà bảng chưa có → bí danh tự sinh NG-xxxxx (người) / TC-xxxxx (tổ chức).
-# Xem danh sách: docker compose exec core comm-radar aliases — muốn tên dễ nhớ thì thêm mục mới vào đây.
+# Xem danh sách: trang /aliases › "Tên chưa có bí danh" — bấm "Đặt bí danh" để thêm.
 entries:
   - alias: Boss
     names: ["Nam", "anh Nam", "em Nam"]

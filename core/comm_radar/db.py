@@ -249,6 +249,22 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX ix_trade_directives_sent ON trade_directives (sent_at);
     """,
+    # 8: bảng bí danh CHUNG cho cả hệ thống (alias_store.py), thay config/aliases.yaml: trang /aliases sửa được,
+    # các thành phần khác kéo về qua GET /internal/aliases. Lần đầu chạy chép từ config/aliases.yaml.
+    """
+    CREATE TABLE alias_entries (
+        id INTEGER PRIMARY KEY,
+        alias TEXT NOT NULL,
+        alias_key TEXT NOT NULL UNIQUE,
+        names TEXT NOT NULL DEFAULT '[]',
+        phones TEXT NOT NULL DEFAULT '[]',
+        emails TEXT NOT NULL DEFAULT '[]',
+        display TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    """,
 ]
 
 

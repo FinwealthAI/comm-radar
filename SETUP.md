@@ -35,7 +35,7 @@ vào lệnh clone.
 ```bash
 cp .env.example .env && chmod 600 .env
 cp config/radar.example.yaml config/radar.yaml
-cp config/aliases.example.yaml config/aliases.yaml && chmod 600 config/aliases.yaml
+cp config/aliases.example.yaml config/aliases.yaml && chmod 600 config/aliases.yaml   # tuỳ chọn, xem dưới
 ```
 
 Sinh mỗi bí mật bằng `python3 -c "import secrets; print(secrets.token_urlsafe(32))"` (mỗi lần một giá trị khác nhau).
@@ -46,6 +46,7 @@ Sinh mỗi bí mật bằng `python3 -c "import secrets; print(secrets.token_url
 | `INTERNAL_TOKEN` | bí mật mới. Connector dùng để đẩy tin vào core, chỉ dùng trong máy |
 | `MCP_READ_TOKEN` | bí mật mới. **Đưa cho central-brain** (`COMM_RADAR_MCP_TOKEN`) |
 | `NAMES_TOKEN` | bí mật mới. **Đưa cho central-brain** (`COMM_RADAR_NAMES_TOKEN`) để chép bảng bí danh |
+| `ALIASES_READ_TOKEN` | (tuỳ chọn) bí mật mới. **Đưa cho ví và health** (`COMM_RADAR_ALIASES_TOKEN`): chỉ đọc bảng bí danh chung |
 | `ALIAS_KEY` | bí mật mới. Khoá tạo bí danh ổn định, đặt một lần rồi giữ nguyên |
 | `WEB_USER`, `WEB_PASSWORD` | tài khoản đăng nhập web UI |
 | `PUID`, `PGID` | kết quả `id -u` và `id -g` |
@@ -59,7 +60,13 @@ Sinh mỗi bí mật bằng `python3 -c "import secrets; print(secrets.token_url
 Không viết chú thích cùng dòng với giá trị: compose coi `KEY=   # ghi chú` là giá trị `# ghi chú`.
 
 `config/radar.yaml`: khai tên gọi của bạn ở `me.aliases`. Chat id chưa biết thì cứ để trống, chat sẽ hiện ở web UI.
-`config/aliases.yaml`: bảng tên thật → bí danh, dùng trước khi dữ liệu ra MCP.
+`config/aliases.yaml` (tuỳ chọn): bảng tên thật → bí danh soạn sẵn. Lần chạy đầu comm-radar chép nó vào DB rồi thôi đọc
+file. Từ đó thêm, sửa, xoá bí danh ở trang web **`/aliases`** (menu Thêm › Bí danh). Không có file thì mở trang đó, thêm
+bí danh hoặc bấm "Dùng bảng này"; trước khi bảng được dùng, central-brain chặn gửi model vì chưa có bảng.
+
+**Chuyển bí danh cũ của ví / health vào bảng chung:** mở `/aliases` › "Nhập danh sách có sẵn", dán nguyên giá trị
+`MCP_MEMBER_ALIASES` của từng dự án (dạng `Tên=Bí danh,Tên=Bí danh`). Mục trùng được gộp, không ghi đè, không mất mục nào;
+mục khoá bằng id (vd `3f9c…=P2`) bị bỏ qua vì id chỉ có nghĩa ở dự án đó, cứ để nguyên trong `.env` bên đó.
 
 ## 3. Thử nhanh bằng dữ liệu mẫu (không cần Docker, không cần tài khoản)
 
@@ -77,7 +84,7 @@ core/.venv/bin/python core/scripts/make_sample_db.py --out /tmp/radar-mau     # 
 ```bash
 . /tmp/radar-mau/sample.env
 curl -s http://127.0.0.1:18710/healthz                                          # {"ok":true}
-curl -s -H "Authorization: Bearer $NAMES_TOKEN" http://127.0.0.1:18710/internal/aliases | head -c 200; echo
+curl -s -H "Authorization: Bearer $NAMES_TOKEN" http://127.0.0.1:18710/internal/aliases | head -c 200; echo   # có "version"
 curl -s -H "Authorization: Bearer $MCP_READ_TOKEN" -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' http://127.0.0.1:18710/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"thu","version":"0"}}}' | head -c 300; echo
@@ -115,10 +122,14 @@ là central-brain sẽ nối được.
 | `MCP_READ_TOKEN` | `COMM_RADAR_MCP_TOKEN` | central-brain `.env` |
 | `NAMES_TOKEN` | `COMM_RADAR_NAMES_TOKEN` | central-brain `.env` |
 | địa chỉ `http://127.0.0.1:8710` | `COMM_RADAR_ALIASES_URL` (mặc định đã đúng) | central-brain `.env` |
+| `ALIASES_READ_TOKEN` | `COMM_RADAR_ALIASES_TOKEN` | home-wallet `.env` và health `mcp/.env` |
+| `http://<IP Tailscale>:8710/internal/aliases` (ví chạy trong Docker nên không dùng 127.0.0.1) | `COMM_RADAR_ALIASES_URL` | home-wallet `.env` |
+| `http://127.0.0.1:8710/internal/aliases` | `COMM_RADAR_ALIASES_URL` | health `mcp/.env` |
 | `IPHONE_REMIND_URL=http://127.0.0.1:8720/remind`, `IPHONE_REMIND_TOKEN` | lấy **từ** central-brain: token = `COMM_RADAR_REMIND_TOKEN` do `deploy/phone-setup.sh` tạo (tuỳ chọn, mục 8b deploy/README.md) | comm-radar `.env` |
 
-home-wallet và health_finwealth không nối thẳng với comm-radar. Các dự án chỉ nói chuyện với nhau qua API/MCP, không
-mở DB hay file của nhau.
+home-wallet và health_finwealth chỉ đọc bảng bí danh chung qua API trên (bỏ trống thì chúng dùng `MCP_MEMBER_ALIASES` riêng
+như cũ). Các dự án chỉ nói chuyện với nhau qua API/MCP, không mở DB hay file của nhau. Sửa ở `/aliases` thì central-brain
+nhận bản mới trong vài phút (chạy ngay: `brain-briefing aliases-sync`), ví và health trong khoảng một phút.
 
 ## 7. Sự cố hay gặp
 

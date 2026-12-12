@@ -12,7 +12,13 @@ Code không chứa tên, số điện thoại, chat id, máy chủ hay khoá c�
 |---|---|---|
 | `.env` | `.env.example` | Khoá, token, mật khẩu web, IP/tên máy (Tailscale), LLM cục bộ, bot Telegram, Gmail, sao lưu |
 | `config/radar.yaml` | `config/radar.example.yaml` | Bạn là ai (`me.aliases`), chat và liên hệ được theo dõi, nhà đầu tư chỉ đạo mua (tuỳ chọn) |
-| `config/aliases.yaml` | `config/aliases.example.yaml` | Bảng bí danh tên thật → bí danh trước khi dữ liệu ra MCP; central-brain chép về qua `GET /internal/aliases` (token `NAMES_TOKEN`), không đọc thẳng file này |
+| `config/aliases.yaml` | `config/aliases.example.yaml` | (tuỳ chọn) Bảng bí danh cũ: lần chạy đầu được chép vào DB rồi thôi đọc. Từ đó sửa bí danh ở trang web `/aliases` |
+
+**Bảng bí danh chung.** comm-radar giữ một bảng tên thật → bí danh dùng chung cho cả 4 dự án, lưu trong DB (đã mã hoá),
+sửa ở trang web `/aliases` (đăng nhập như các trang khác). Tên có bí danh được che bằng bí danh đó ở mọi dự án; tên không
+có bí danh thì ở comm-radar vẫn che bằng bí danh tự sinh `NG-…`, còn ở dự án khác đi nguyên văn, nên trang có mục
+"Tên chưa có bí danh" lấy từ tin gần đây. Các dự án khác kéo bảng qua `GET /internal/aliases` (central-brain dùng
+`NAMES_TOKEN`, ví và health dùng `ALIASES_READ_TOKEN` chỉ đọc), giữ bản sao khi comm-radar tắt, không đọc thẳng DB.
 
 ```bash
 cp .env.example .env && chmod 600 .env

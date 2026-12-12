@@ -343,3 +343,60 @@ def test_likely_done_shows_who_reported(web):
     detail = client.get(f"/tasks/{tid}", auth=AUTH).text
     assert "Chị Lan báo xong trên Zalo › Nhóm A" in detail and "Có vẻ đã xong" in detail and '"by"' not in detail
     assert "Chị Lan" in client.get("/tasks?status=likely_done", auth=AUTH).text
+
+
+def test_alias_page_add_edit_delete_import(web):
+    """Trang /aliases: chủ thêm / sửa / xoá bí danh, nhập danh sách cũ, thấy tên chưa có bí danh. Dữ liệu giả."""
+    from comm_radar.alias_store import AliasStore
+
+    client, db = web
+    now = iso(utcnow())
+    db.execute("INSERT INTO pii_aliases (alias, kind, name, first_seen, last_seen) VALUES "
+               "('NG-AAAAA', 'person', 'Thảo', ?, ?)", (now, now))
+    assert client.get("/aliases").status_code == 401
+    page = client.get("/aliases", auth=AUTH)
+    assert page.status_code == 200 and "Chưa có bảng" in page.text and "Thảo" in page.text
+    csrf = _csrf(client, "/aliases")
+    # thiếu Origin / CSRF → chặn
+    assert client.post("/aliases/save", data={"alias": "KH-A", "names": "Anh Hùng"}, auth=AUTH).status_code == 403
+    assert client.post("/aliases/save", data={"alias": "KH-A", "names": "Anh Hùng", "csrf": "00"},
+                       auth=AUTH, headers=ORIGIN).status_code == 403
+    r = client.post("/aliases/save", data={"csrf": csrf, "alias": "KH-A", "names": "Anh Hùng\nHùng"},
+                    auth=AUTH, headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and "msg=" in r.headers["location"]
+    store = AliasStore(db)
+    assert store.ready() and [e["names"] for e in store.rows()] == [["Anh Hùng", "Hùng"]]
+    # tên đã thuộc bí danh khác → không lưu, báo lỗi
+    r = client.post("/aliases/save", data={"csrf": csrf, "alias": "KH-B", "names": "hùng"}, auth=AUTH,
+                    headers={**ORIGIN, "x-requested-with": "fetch"})
+    assert r.status_code == 400 and not r.json()["ok"]
+    # sửa
+    eid = store.rows()[0]["id"]
+    assert f"/aliases?edit={eid}" in client.get("/aliases", auth=AUTH).text
+    client.post("/aliases/save", data={"csrf": csrf, "id": str(eid), "alias": "KH-A", "names": "Anh Hùng",
+                                       "phones": "0901234567"}, auth=AUTH, headers=ORIGIN)
+    assert store.rows()[0]["phones"] == ["0901234567"] and store.rows()[0]["names"] == ["Anh Hùng"]
+    # nhập dạng MCP_MEMBER_ALIASES: gộp, không mất mục, bỏ qua id
+    r = client.post("/aliases/import", data={"csrf": csrf, "kind": "pairs",
+                                             "text": "Chị Lan=Mẹ,Anh Hùng=KH-A,3f9c0a1b=P9"},
+                    auth=AUTH, headers={**ORIGIN, "x-requested-with": "fetch"})
+    assert r.status_code == 200 and "Bỏ qua" in r.json()["msg"]
+    assert sorted(e["alias"] for e in store.rows()) == ["KH-A", "Mẹ"]
+    # tên chưa có bí danh: ẩn được
+    client.post("/aliases/ignore", data={"csrf": csrf, "name": "Thảo"}, auth=AUTH, headers=ORIGIN)
+    assert [u["name"] for u in store.unaliased()] == []
+    # xoá
+    before = store.version()
+    client.post(f"/aliases/{eid}/delete", data={"csrf": csrf}, auth=AUTH, headers=ORIGIN)
+    assert [e["alias"] for e in store.rows()] == ["Mẹ"] and store.version() == before + 1
+    assert "Bí danh" in client.get("/more", auth=AUTH).text
+
+
+def test_alias_page_empty_table_can_be_confirmed(web):
+    from comm_radar.alias_store import AliasStore
+
+    client, db = web
+    csrf = _csrf(client, "/aliases")
+    assert not AliasStore(db).ready()
+    client.post("/aliases/ready", data={"csrf": csrf}, auth=AUTH, headers=ORIGIN)
+    assert AliasStore(db).ready() and AliasStore(db).rows() == []
