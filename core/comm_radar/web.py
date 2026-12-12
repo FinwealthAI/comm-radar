@@ -50,7 +50,7 @@ URGENCIES = ("critical", "high", "medium", "low")
 URGENCY_LABEL = {"critical": "Rất gấp", "high": "Gấp", "medium": "Thường", "low": "Thấp"}
 PLATFORM_LABEL = {"telegram": "Telegram", "whatsapp": "WhatsApp", "zalo": "Zalo", "gmail": "Gmail", "work_mail": "Mail công ty", "viber": "Viber"}
 ACTION_LABEL = {"accept": "Nhận", "start": "Đang làm", "dismiss": "Bỏ", "done": "Xong", "reopen": "Mở lại",
-                "snooze": "Hoãn 2h", "done_already": "Làm rồi", "dismiss_wrong": "Trích sai",
+                "done_already": "Làm rồi", "dismiss_wrong": "Trích sai",
                 "dismiss_not_mine": "Không phải của tôi", "dismiss_dup": "Trùng việc khác",
                 "dismiss_noise": "Không cần theo dõi", "back_to_review": "Về chờ duyệt"}
 LABELS = {"correct": "Đúng", "partial": "Đúng một phần", "wrong": "Sai (trích nhầm)", "missed": "Bỏ sót việc"}
@@ -58,7 +58,7 @@ CONNECTOR_STATE_LABEL = {"connected": "đã kết nối", "starting": "đang kh�
                          "circuit_open": "ngắt tạm", "qr_required": "cần quét QR", "error": "lỗi", "stopped": "đã dừng",
                          "stale": "mất nhịp tim"}
 # nút trên thẻ danh sách (điện thoại hẹp): hai việc hay làm nhất theo trạng thái; đủ nút ở trang chi tiết
-CARD_ACTIONS = {"candidate": ("done_already", "accept"), "open": ("snooze", "done"), "in_progress": ("snooze", "done"),
+CARD_ACTIONS = {"candidate": ("done_already", "accept"), "open": ("start", "done"), "in_progress": ("done",),
                 "likely_done": ("reopen", "done"), "done": ("reopen",), "dismissed": ("reopen",)}
 # nhãn nút riêng cho việc "có vẻ đã xong": xác nhận hay bác bỏ
 STATUS_ACTION_LABEL = {("likely_done", "done"): "Đúng, xong rồi", ("likely_done", "reopen"): "Chưa xong"}
