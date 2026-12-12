@@ -14,6 +14,9 @@
 - POST /internal/handoff/{task_id} {"state": "claimed"|"done"|"failed"|"skipped", "note": "…"} — Bearer HANDOFF_TOKEN
   (trống = tắt). central-brain báo tiến độ việc được giao (approval.py): chỉ đổi trạng thái giao việc + ghi chú
   (≤ 500 ký tự, dạng bí danh), không đổi trạng thái việc, không đọc được gì. Sai thứ tự → 409.
+- GET /internal/prompt/digest, POST /internal/prompt/candidates {"digest_id","prompt","note"} — Bearer PROMPT_TUNE_TOKEN
+  (trống = tắt). central-brain đọc gói lỗi ẩn danh + prompt hiện tại (KHÔNG có tin nhắn thật), nhờ Google đề xuất, gửi
+  bản mới về; bản mới chỉ là bản chờ chấm, chủ chọn dùng ở /prompt (prompt_tune.py).
 - GET  /healthz            200 {"ok": true} | 503 — không lộ dữ liệu (cho deadman.sh/uptime check)
 """
 
@@ -32,7 +35,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import approval, repo
+from . import approval, prompt_tune, repo
 from .config import Settings
 from .db import Database
 from .ingest import ingest
@@ -199,6 +202,30 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         status = {"invalid_state": 422, "not_found": 404, "conflict": 409}.get(outcome, 400)
         return JSONResponse({"error": outcome}, status_code=status)
 
+    async def get_prompt_digest(request: Request) -> JSONResponse:
+        if not bearer_ok(request.headers.get("authorization"), settings.prompt_tune_token):
+            return unauthorized()
+        return JSONResponse(prompt_tune.digest_for_api(db))
+
+    async def post_prompt_candidate(request: Request) -> JSONResponse:
+        if not bearer_ok(request.headers.get("authorization"), settings.prompt_tune_token):
+            return unauthorized()
+        body = await _read_json_body(request)
+        if isinstance(body, JSONResponse):
+            return body
+        try:
+            data = json.loads(body)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not all(isinstance(data.get(k, ""), str) for k in ("digest_id", "prompt", "note")):
+            return JSONResponse({"error": "invalid"}, status_code=422)
+        vid, problem = prompt_tune.accept_from_api(db, data)
+        if vid is None:
+            log.info("prompt-tune: bản đề xuất bị từ chối (%s)", problem)
+            return JSONResponse({"error": "rejected", "message": problem}, status_code=422)
+        log.info("prompt-tune: nhận bản đề xuất #%s, xếp chấm lại trên máy", vid)
+        return JSONResponse({"ok": True, "id": vid})
+
     async def healthz(request: Request) -> JSONResponse:
         ok = is_alive()
         return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
@@ -210,5 +237,7 @@ def internal_routes(db: Database, settings: Settings, is_alive: Callable[[], boo
         Route("/internal/alias-names", post_alias_names, methods=["POST"]),
         Route("/internal/aliases", get_aliases, methods=["GET"]),
         Route("/internal/handoff/{task_id:int}", post_handoff, methods=["POST"]),
+        Route("/internal/prompt/digest", get_prompt_digest, methods=["GET"]),
+        Route("/internal/prompt/candidates", post_prompt_candidate, methods=["POST"]),
         Route("/healthz", healthz, methods=["GET"]),
     ]

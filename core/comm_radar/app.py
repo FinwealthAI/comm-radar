@@ -10,6 +10,7 @@ from typing import Any
 from starlette.applications import Starlette
 from starlette.routing import Mount
 
+from . import prompt_tune
 from .alias_store import AliasStore
 from .api import bearer_ok, internal_routes
 from .bot import BotClient, RadarBot
@@ -68,6 +69,13 @@ def check_secrets(settings: Settings) -> None:
         if settings.handoff_token in others:
             raise ConfigError("HANDOFF_TOKEN phải khác mọi token khác (INTERNAL, MCP_READ, ALIAS_KEY, NAMES, "
                               "ALIASES_READ, PHONE_MAIL)")
+    if settings.prompt_tune_token:
+        if len(settings.prompt_tune_token) < MIN_TOKEN_LEN:
+            raise ConfigError(f"PROMPT_TUNE_TOKEN phải là chuỗi ngẫu nhiên ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống = tắt)")
+        others = (settings.internal_token, settings.mcp_read_token, settings.alias_key, settings.names_token,
+                  settings.aliases_read_token, settings.phone_mail_token, settings.handoff_token)
+        if settings.prompt_tune_token in others:
+            raise ConfigError("PROMPT_TUNE_TOKEN phải khác mọi token khác")
 
 
 class _McpAuth:
@@ -127,7 +135,9 @@ def create_app(settings: Settings, *, db: Database | None = None, llm: LocalLLM 
         log.warning("%s lỗi cú pháp: chưa chép vào bảng bí danh chung (bên nhận giữ bản cũ / chặn gửi model)",
                     settings.aliases_file.name)
     pz = Pseudonymizer(database, key=settings.alias_key, store=aliases)
-    engine = Engine(database, settings, Extractor(local_llm, settings.tz), bot, pseudonymizer=pz)
+    # prompt hệ thống: bản chủ chọn ở trang /prompt, hoặc bản gốc (prompt_tune.template)
+    extractor = Extractor(local_llm, settings.tz, lambda: prompt_tune.template(database))
+    engine = Engine(database, settings, extractor, bot, pseudonymizer=pz)
     if bot is not None:
         bot.health = engine.health
 

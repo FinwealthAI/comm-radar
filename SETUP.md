@@ -132,6 +132,7 @@ là central-brain sẽ nối được.
 | `http://127.0.0.1:8710/internal/aliases` | `COMM_RADAR_ALIASES_URL` | health `mcp/.env` |
 | `IPHONE_REMIND_URL=http://127.0.0.1:8720/remind`, `IPHONE_REMIND_TOKEN` | lấy **từ** central-brain: token = `COMM_RADAR_REMIND_TOKEN` do `deploy/phone-setup.sh` tạo (tuỳ chọn, mục 8b deploy/README.md) | comm-radar `.env` |
 | `HANDOFF_TOKEN` | `COMM_RADAR_HANDOFF_TOKEN` | central-brain `.env` |
+| `PROMPT_TUNE_TOKEN` (tuỳ chọn, mục 8c deploy/README.md) | `COMM_RADAR_PROMPT_TOKEN` | central-brain `.env` |
 
 home-wallet và health_finwealth chỉ đọc bảng bí danh chung qua API trên (bỏ trống thì chúng dùng `MCP_MEMBER_ALIASES` riêng
 như cũ). Các dự án chỉ nói chuyện với nhau qua API/MCP, không mở DB hay file của nhau. Sửa ở `/aliases` thì central-brain

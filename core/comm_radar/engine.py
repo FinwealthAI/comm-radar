@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import broker_events, classifier, directives, iphone, repo
+from . import broker_events, classifier, directives, iphone, prompt_tune, repo
 from .bot import RadarBot
 from .config import Settings, batch_limit
 from .db import Database
@@ -387,10 +387,16 @@ class Engine:
             self.state.classifier_error = ""
             await asyncio.sleep(5 if n else 30)
 
+    async def _prompt_tune_once(self) -> None:
+        """Gói lỗi ẩn danh / chấm lại bản prompt đề xuất (prompt_tune.py) — chỉ khi chủ đã bấm ở /prompt."""
+        while await prompt_tune.tick(self.db, self.settings, self.extractor.llm):
+            pass
+
     def start(self) -> list[asyncio.Task]:
         self._tasks = [
             asyncio.create_task(self._loop("sweep", self.settings.sweep_interval_s, self.sweep_once), name="sweep"),
             asyncio.create_task(self._loop("maintenance", 60, self.maintenance_once), name="maintenance"),
+            asyncio.create_task(self._loop("prompt-tune", 30, self._prompt_tune_once), name="prompt-tune"),
         ]
         if self.settings.iphone_remind_url:
             client = httpx.AsyncClient(timeout=15, trust_env=False)  # chỉ gọi 127.0.0.1, không qua proxy

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Prompt trích việc · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Prompt trích việc{% endblock %}
+{% block sub %}<div class="sub">Đang dùng: {% if active %}bản #{{ active }}{% else %}bản gốc{% endif %}</div>{% endblock %}
+{% macro pct(x) %}{% if x is none %}—{% else %}{{ (x * 100)|round|int }}%{% endif %}{% endmacro %}
+{% macro score(e) %}{% if not e %}—{% elif e.error %}{{ e.error }}{% else %}đúng {{ pct(e.precision) }} · bắt được {{ pct(e.recall) }} · báo nhầm {{ e.false_alarms }}/{{ e.negatives }} ca{% endif %}{% endmacro %}
+{% block body %}
+<p class="small muted">Google đề xuất bản prompt mới từ <b>gói lỗi ẩn danh</b>: mỗi việc bạn đánh dấu sai được LLM trên máy viết lại
+thành một mô tả kiểu lỗi và một đoạn chat giả; mục nào còn dính tên, số dài, link hay câu chữ tin thật bị bỏ. Tin nhắn thật
+không rời máy. Bản đề xuất được chấm lại trên máy bằng các việc bạn đã duyệt, cùng bộ ca với bản đang dùng.
+Bản dùng chỉ đổi khi bạn bấm.</p>
+
+<form method="post" action="/prompt" class="card"><div class="card-body">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="request">
+  {% set st = digest.state %}
+  <div class="small">Gói lỗi:
+    {% if st == "queued" or st == "building" %}đang dựng trên máy…
+    {% elif st == "ready" and not digest.answered %}{{ digest["items"]|length }} mục, chờ central-brain gửi Google{% if digest.dropped %} (đã bỏ {{ digest.dropped }} mục dính dữ liệu thật){% endif %}
+    {% elif st == "ready" %}đã có bản đề xuất #{{ digest.candidate_id }}
+    {% elif st == "empty" %}không có việc bị đánh dấu sai trong 30 ngày, hoặc mọi mục đều bị bộ lọc bỏ
+    {% else %}chưa dựng{% endif %}</div>
+  {% if not api_on %}<p class="small warn">Chưa đặt <code>PROMPT_TUNE_TOKEN</code>: central-brain chưa đọc được gói lỗi (xem SETUP).</p>{% endif %}
+  <button class="btn block" {{ 'disabled' if st in ('queued', 'building') }}>Nhờ Google đề xuất bản mới</button>
+</div></form>
+
+{% if digest["items"] %}
+<details class="card"><summary class="card-body">Xem gói lỗi sẽ gửi ({{ digest["items"]|length }} mục)</summary><div class="card-body small">
+  {% for it in digest["items"] %}<p><b>{{ it.label }}:</b> {{ it.pattern }}<br><span class="muted">Ví dụ giả:</span> {{ it.example }}<br>
+  <span class="muted">Đúng ra:</span> {{ it.expected }}</p>{% endfor %}
+</div></details>
+{% endif %}
+
+<div class="section-title">Các bản</div>
+<div class="list">
+  <div class="row"><div class="grow"><b>Bản gốc</b> <span class="small muted">trong code</span>{% if not active %} · <b>đang dùng</b>{% endif %}</div>
+    {% if active %}<form method="post" action="/prompt"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="builtin"><button class="btn">Về bản gốc</button></form>{% endif %}</div>
+  {% for v in versions %}
+  <div class="row"><div class="grow">
+    <b>Bản #{{ v.id }}</b> <span class="small muted">{{ 'Google đề xuất' if v.source == 'google' else v.source }} · {{ v.created_at[:16]|replace('T', ' ') }}</span>{% if v.id == active %} · <b>đang dùng</b>{% endif %}
+    {% if v.note %}<div class="small">{{ v.note }}</div>{% endif %}
+    <div class="small">
+      {% if v.eval_state == "queued" %}Chờ chấm lại trên máy…{% elif v.eval_state == "running" %}Đang chấm trên máy…
+      {% elif v.eval_state == "error" %}Chấm lỗi ({{ v.eval.error }}).
+      {% elif v.eval %}{% if v.eval.candidate.cases is defined %}Trên {{ v.eval.candidate.cases }} ca bạn đã duyệt:{% endif %}<br>
+        bản này: {{ score(v.eval.candidate) }}<br>bản đang dùng lúc chấm: {{ score(v.eval.baseline) }}{% endif %}</div>
+    {% if diffs.get(v.id) %}<details><summary class="small">Khác bản đang dùng</summary>
+      <pre class="small" style="white-space:pre-wrap">{% for sign, line in diffs[v.id] %}{{ {'+': '+ ', '-': '- ', '@': '  ', ' ': '  '}[sign] }}{{ line }}
+{% endfor %}</pre></details>{% endif %}
+  </div>
+  <div class="actions">
+    {% if v.id != active %}<form method="post" action="/prompt"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="use"><input type="hidden" name="id" value="{{ v.id }}"><button class="btn primary">Dùng bản này</button></form>{% endif %}
+    <form method="post" action="/prompt"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="rescore"><input type="hidden" name="id" value="{{ v.id }}"><button class="btn">Chấm lại</button></form>
+    {% if v.id != active %}<form method="post" action="/prompt"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="discard"><input type="hidden" name="id" value="{{ v.id }}"><button class="btn">Bỏ</button></form>{% endif %}
+  </div></div>
+  {% endfor %}
+</div>
+{% endblock %}

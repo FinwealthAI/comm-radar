@@ -35,7 +35,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import approval, classifier, contacts as reply_watch, repo
+from . import approval, classifier, contacts as reply_watch, prompt_tune, repo
 from . import feedback as fb
 from .alias_store import AliasStore
 from .actions import ACTIONS, DISMISS_REASONS, FEEDBACK, STATUS_LABEL, apply_task_action, visible_actions
@@ -832,6 +832,37 @@ class Web:
                            model=self.settings.classifier_model, kind_label=classifier.KIND_LABEL, nav="more",
                            autoreload=False)
 
+    # ------------------------------------------------------------------ prompt trích việc (prompt_tune.py)
+    async def prompt_page(self, request: Request) -> Response:
+        items, active = prompt_tune.versions(self.db)
+        current = prompt_tune.current_body(self.db)
+        diffs = {v["id"]: prompt_tune.diff_lines(current, v["body"]) for v in items if v["id"] != active}
+        return self.render(request, "prompt.html", versions=items, active=active, digest=prompt_tune.digest(self.db),
+                           diffs=diffs, api_on=bool(self.settings.prompt_tune_token), nav="more", autoreload=False)
+
+    async def prompt_action(self, request: Request) -> Response:
+        data = await self.form(request)
+        if data is None:
+            return PlainTextResponse("Yêu cầu không hợp lệ (CSRF)", status_code=403)
+        action = data.get("action", "")
+        try:
+            vid = int(data.get("id") or 0) or None
+        except ValueError:
+            vid = None
+        if action == "request":
+            prompt_tune.request_digest(self.db)
+            return self.done(request, "/prompt", "Đang dựng gói lỗi ẩn danh trên máy; central-brain sẽ nhờ Google đề xuất")
+        if action == "use" and vid and prompt_tune.activate(self.db, vid):
+            return self.done(request, "/prompt", f"Đang dùng bản #{vid} cho tin mới")
+        if action == "builtin":
+            prompt_tune.activate(self.db, None)
+            return self.done(request, "/prompt", "Đã về bản gốc")
+        if action == "rescore" and vid and prompt_tune.queue_eval(self.db, vid):
+            return self.done(request, "/prompt", f"Đã xếp chấm lại bản #{vid}")
+        if action == "discard" and vid and prompt_tune.discard(self.db, vid):
+            return self.done(request, "/prompt", f"Đã bỏ bản #{vid}")
+        return self.done(request, "/prompt", "Không làm được (bản đang dùng không bỏ được)", ok=False)
+
     # ------------------------------------------------------------------ chế độ duyệt (approval.py)
     async def approval_page(self, request: Request) -> Response:
         policy = approval.load(self.db, self.settings)
@@ -990,6 +1021,8 @@ class Web:
             Route("/auto-log", self.auto_log),
             Route("/feedback", self.feedback),
             Route("/classifier", self.classifier_page),
+            Route("/prompt", self.prompt_page, methods=["GET"]),
+            Route("/prompt", self.prompt_action, methods=["POST"]),
             Route("/feedback/eval-cases.yaml", self.feedback_export),
             Mount("/static", StaticFiles(directory=str(HERE / "static")), name="static"),
         ]

@@ -132,24 +132,32 @@ def load_cases(paths: list[Path]) -> list[Case]:
             raise EvalError(f"{f}: không đọc được ({exc})") from exc
         _require(isinstance(data, dict) and isinstance(data.get("cases") or [], list), f.name,
                  "gốc phải là mapping có `cases: [...]`")
-        defaults = data.get("defaults") or {}
-        for raw in data.get("cases") or []:
-            _require(isinstance(raw, dict), f.name, "mỗi ca phải là mapping")
-            merged = {**defaults, **raw}
-            case = Case(
-                id=str(merged.get("id") or ""), note=str(merged.get("note") or ""),
-                chat=dict(merged.get("chat") or {}), me=dict(merged.get("me") or {}),
-                contacts=list(merged.get("contacts") or []), date=str(merged.get("date") or ""),
-                context=list(merged.get("context") or []), messages=list(merged.get("messages") or []),
-                open_tasks=list(merged.get("open_tasks") or []), expect=dict(merged.get("expect") or {}), source=f.name,
-            )
-            _require(bool(case.id) and case.id not in seen, f"{f.name}", f"id ca trống hoặc trùng: '{case.id}'")
-            if isinstance(merged.get("date"), date):
-                case.date = merged["date"].isoformat()
-            _require(bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", case.date)), f"{f.name}#{case.id}", "date phải YYYY-MM-DD")
-            seen.add(case.id)
-            _check_case(case)
-            cases.append(case)
+        cases += cases_from_data(data, f.name, seen)
+    return cases
+
+
+def cases_from_data(data: dict[str, Any], name: str, seen: set[str] | None = None) -> list[Case]:
+    """Một file ca (đã đọc YAML) → danh sách Case. Dùng cả cho ca dựng trong RAM (prompt_tune), không cần ghi file."""
+    seen = set() if seen is None else seen
+    cases: list[Case] = []
+    defaults = data.get("defaults") or {}
+    for raw in data.get("cases") or []:
+        _require(isinstance(raw, dict), name, "mỗi ca phải là mapping")
+        merged = {**defaults, **raw}
+        case = Case(
+            id=str(merged.get("id") or ""), note=str(merged.get("note") or ""),
+            chat=dict(merged.get("chat") or {}), me=dict(merged.get("me") or {}),
+            contacts=list(merged.get("contacts") or []), date=str(merged.get("date") or ""),
+            context=list(merged.get("context") or []), messages=list(merged.get("messages") or []),
+            open_tasks=list(merged.get("open_tasks") or []), expect=dict(merged.get("expect") or {}), source=name,
+        )
+        _require(bool(case.id) and case.id not in seen, name, f"id ca trống hoặc trùng: '{case.id}'")
+        if isinstance(merged.get("date"), date):
+            case.date = merged["date"].isoformat()
+        _require(bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", case.date)), f"{name}#{case.id}", "date phải YYYY-MM-DD")
+        seen.add(case.id)
+        _check_case(case)
+        cases.append(case)
     return cases
 
 
@@ -372,12 +380,13 @@ def score(case: Case, db: Database, refs: dict[str, int], settings: Settings, no
 # ---------------------------------------------------------------------------- chạy
 
 
-async def run_case(case: Case, settings: Settings, llm: Any) -> CaseResult:
+async def run_case(case: Case, settings: Settings, llm: Any, template: str | None = None) -> CaseResult:
     db = Database(Path(":memory:"))
     try:
         chat, refs = _seed(db, case, settings)
         started = time.monotonic()
-        outcome = await process_chat(db, settings, Extractor(llm, settings.tz), chat)
+        outcome = await process_chat(db, settings, Extractor(llm, settings.tz, (lambda: template) if template else None),
+                                     chat)
         seconds = time.monotonic() - started
         row = db.one("SELECT output_json, error FROM extractions ORDER BY id DESC LIMIT 1")
         raw = (row["output_json"] or row["error"] or "") if row else ""
@@ -467,13 +476,13 @@ def _pretty(raw: str) -> str:
 
 
 async def run_eval(cases: list[Case], settings: Settings, llm: Any, *, repeat: int = 1,
-                   progress: Any = None) -> Summary:
+                   progress: Any = None, template: str | None = None) -> Summary:
     # eval không được bỏ tin vì "giờ yên lặng"/debounce; DB trong RAM nên không đụng dữ liệu thật
     settings = dataclasses.replace(settings, db_path=Path(":memory:"))
     results: list[CaseResult] = []
     for _ in range(max(1, repeat)):
         for case in cases:
-            r = await run_case(case, settings, llm)
+            r = await run_case(case, settings, llm, template)
             results.append(r)
             if progress:
                 progress(r)
@@ -484,5 +493,5 @@ def pct(x: float | None) -> str:
     return _pct(x)
 
 
-__all__ = ["Case", "CaseResult", "EvalError", "Summary", "Tally", "deadline_ok", "fold", "keywords_match", "load_cases",
+__all__ = ["Case", "CaseResult", "EvalError", "Summary", "Tally", "deadline_ok", "fold", "cases_from_data", "keywords_match", "load_cases",
            "pct", "render_report", "run_case", "run_eval", "score"]

@@ -132,6 +132,7 @@ class Settings:
     approval_min_confidence: float = 0.85
     approval_handoff: bool = True        # việc tự nhận → giao central-brain chuẩn bị (nháp, ghi chú, nhắc)
     handoff_token: str = ""              # central-brain -> POST /internal/handoff/{id} (báo tiến độ); trống = tắt
+    prompt_tune_token: str = ""          # central-brain đọc gói lỗi ẩn danh / gửi prompt đề xuất (prompt_tune.py); trống = tắt
     # Bộ phân loại chạy thử song song (classifier.py): tên model GLiClass hoặc thư mục model. Trống = tắt.
     classifier_model: str = ""
     classifier_device: str = "cpu"
@@ -199,6 +200,7 @@ class Settings:
             approval_min_confidence=env_float("AUTO_ACCEPT_MIN_CONFIDENCE", 0.85),
             approval_handoff=env_bool("AUTO_HANDOFF", True),
             handoff_token=env("HANDOFF_TOKEN"),
+            prompt_tune_token=env("PROMPT_TUNE_TOKEN"),
             classifier_model=env("CLASSIFIER_MODEL"),
             classifier_device=env("CLASSIFIER_DEVICE", "cpu"),
         )
