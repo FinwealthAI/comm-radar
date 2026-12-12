@@ -151,6 +151,18 @@ hoặc Luôn tự nhận. Có thể đặt riêng theo loại việc hoặc mả
 - Nếu bật giao central-brain, central-brain đọc việc tự nhận qua MCP `list_handoff_tasks` (chỉ chat có `mcp: true`) và
   báo tiến độ qua `POST /internal/handoff/{id}`. central-brain chỉ chuẩn bị nháp, ghi chú, lời nhắc. Mọi việc gửi tin,
   trả tiền, đặt lệnh, xoá vẫn chờ bạn duyệt trên thẻ duyệt trong app.
+- LLM trích thêm cho mỗi việc một trường **nhờ trợ lý chuẩn bị** (soạn tin trả lời, tra cứu, soạn tài liệu) hay **chỉ ghi
+  lịch** (đi họp, gặp, gọi, việc tay). Việc chỉ ghi lịch vẫn được tự nhận và đặt lời nhắc như cài đặt, nhưng không giao
+  central-brain. Trang chi tiết việc hiện nhãn này.
+
+### Nhắc tin chưa trả lời
+
+Trang web **Thêm → Nhắc tin chưa trả lời**: chọn người hoặc chat cần trả lời nhanh và chờ bao nhiêu phút thì nhắc (mặc
+định 10, mỗi mục đặt riêng được). Theo dõi một người thì tính tin của người đó ở mọi chat có họ; theo dõi một chat thì tính
+tin của bất kỳ ai trong chat. central-brain đọc qua MCP `get_contact_activity` và nhắn nhắc. Chỉ đếm giờ, không dùng AI.
+
+Chưa lưu trang này lần nào thì vẫn dùng `watched_contacts` trong `radar.yaml` (hoặc người chỉ đạo mua) như trước. Bấm
+Lưu một lần là chép danh sách đó sang cài đặt trên web, từ đó sửa trên web.
 
 ## 7. Sự cố hay gặp
 

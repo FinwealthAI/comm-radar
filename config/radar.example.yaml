@@ -19,7 +19,7 @@ contacts:
   - {platform: telegram, sender_id: "222222222", name: "Anh Hùng", vip: true, person: "Hùng"}       # cùng người, khác nền tảng
   - {platform: telegram, sender_id: "333333333", name: "Sếp Dũng", role: "trưởng phòng"}
 
-# ---- Tuỳ chọn: người cần theo dõi nhịp trả lời (central-brain nhắc khi tin của họ chờ quá lâu). Bỏ trống = tắt.
+# ---- Cách cũ: người cần theo dõi nhịp trả lời. Nay chọn trên web › Thêm › Nhắc tin chưa trả lời (người hoặc chat).
 # watched_contacts:
 #   - name: "Chị Lan"
 #     senders: ["whatsapp:84900000001@s.whatsapp.net"]

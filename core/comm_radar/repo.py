@@ -354,6 +354,7 @@ TASK_FIELDS = {
     "deadline_alerted_at", "status", "title", "deadline_at", "urgency", "confidence", "exact_quote", "domain_tag", "source_message_ids",
     "remind_at", "bot_message_id", "requester_name", "requester_contact_id", "assignee_uncertain",
     "feedback", "feedback_at", "extraction_id", "handoff_state", "handoff_kind", "handoff_note", "handoff_at",
+    "assist",
 }
 TASK_CREATE_FIELDS = TASK_FIELDS | {"kind", "platform", "chat_id", "chat_name"}
 

@@ -226,6 +226,10 @@ MIGRATIONS: list[str] = [
     CREATE INDEX ix_tasks_handoff ON tasks (handoff_state, handoff_at);
     CREATE INDEX ix_task_events_kind ON task_events (kind, at);
     """,
+    # 10: LLM trích thêm `assist` (models.py): prepare = nhờ trợ lý chuẩn bị / soạn nháp; record = chỉ ghi lịch, nhắc.
+    """
+    ALTER TABLE tasks ADD COLUMN assist TEXT NOT NULL DEFAULT 'prepare';
+    """,
 ]
 
 
