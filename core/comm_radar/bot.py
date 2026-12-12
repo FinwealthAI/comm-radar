@@ -1,4 +1,4 @@
-"""Radar Bot — bot Telegram RIÊNG của bạn: báo việc mới, nút Nhận/Bỏ/Hoãn/Xong, lệnh /tasks /health /chats.
+"""Radar Bot — bot Telegram RIÊNG của bạn: báo việc mới, nút Nhận/Bỏ/Xong, lệnh /tasks /health /chats.
 
 - Chỉ nói chuyện với một người: RADAR_BOT_OWNER_ID, trong chat riêng. Người khác bấm nút/gõ lệnh → bỏ qua.
 - Gửi qua hộp thư đi (bảng outbox): mất mạng/khởi động lại không mất thông báo; Telegram báo 429 thì chờ đúng retry_after.
@@ -144,11 +144,11 @@ def keyboard(task: dict[str, Any], auto: bool = False) -> dict[str, Any]:
         return {"text": label, "callback_data": f"t:{tid}:{action}"}
 
     if status == "candidate":
-        rows = [[btn("✅ Nhận", "accept"), btn("✔️ Làm rồi", "done_already"), btn("⏰ 2 giờ", "snooze")],
+        rows = [[btn("✅ Nhận", "accept"), btn("✔️ Làm rồi", "done_already")],
                 [btn("❌ Trích sai", "dismiss_wrong"), btn("👤 Không phải của tôi", "dismiss_not_mine")],
                 [btn("♊ Trùng", "dismiss_dup"), btn("🔕 Không cần theo dõi", "dismiss_noise")]]
     elif status in ("open", "in_progress"):
-        rows = [[btn("✔️ Xong", "done"), btn("⏰ 2 giờ", "snooze")],
+        rows = [[btn("✔️ Xong", "done")],
                 *([[btn("↩️ Về chờ duyệt", "back_to_review")]] if auto else []),
                 [btn("❌ Trích sai", "dismiss_wrong"), btn("♊ Trùng", "dismiss_dup"), btn("🔕 Không cần", "dismiss_noise")]]
     elif status == "likely_done":

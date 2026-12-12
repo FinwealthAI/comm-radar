@@ -471,7 +471,7 @@ def test_callbacks_owner_only(watched, svc):
     assert tg.sent("answerCallbackQuery")[-1]["text"] == "Đã nhận việc"
     assert tg.sent("editMessageText")[-1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == f"t:{tid}:done"
     assert repo.kv_get(watched, "bot_update_offset") == 6
-    assert bot.apply_action(f"t:{tid}:snooze") == "Sẽ nhắc lại sau 2 giờ" and repo.get_task(watched, tid)["remind_at"]
+    assert bot.apply_action(f"t:{tid}:snooze") == "Nút không hợp lệ"  # nút Hoãn 2h đã bỏ (tin Bot cũ còn nút)
     assert bot.apply_action(f"t:{tid}:accept").startswith("Việc đang ở trạng thái")
     assert bot.apply_action("t:abc:done") == "Nút không hợp lệ"
 

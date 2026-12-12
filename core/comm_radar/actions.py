@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Any
 
 from . import approval, repo
 from .db import Database
 from .util import iso, utcnow
 
-SNOOZE = timedelta(hours=2)
 STATUS_LABEL = {
     "candidate": "chờ bạn duyệt",
     "open": "đã nhận",
@@ -26,7 +24,6 @@ ACTIONS: dict[str, tuple[tuple[str, ...], str | None, str, str]] = {
     "start": (("candidate", "open"), "in_progress", "started", "Đã chuyển sang đang làm"),
     "done": (ACTIVE, "done", "done", "Đã đánh dấu xong"),
     "done_already": (("candidate",), "done", "done", "Đã ghi: việc đúng, làm rồi"),
-    "snooze": (ACTIVE, None, "snoozed", "Sẽ nhắc lại sau 2 giờ"),
     "reopen": (("likely_done", "done", "dismissed"), "open", "reopened", "Đã mở lại"),
     "dismiss_wrong": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: trích sai"),
     "dismiss_not_mine": (ACTIVE, "dismissed", "dismissed", "Đã bỏ: không phải việc của bạn"),
@@ -97,9 +94,7 @@ def apply_task_action(db: Database, task_id: int, action: str, *, source: str,
     fields: dict[str, Any] = {}
     if new_status:
         fields["status"] = new_status
-    if action == "snooze":
-        fields["remind_at"] = iso(utcnow() + SNOOZE)
-    elif new_status in ("done", "dismissed"):
+    if new_status in ("done", "dismissed"):
         fields["remind_at"] = None
     if new_status in ("candidate", "done", "dismissed") and task.get("handoff_state") in ("ready", "claimed"):
         fields["handoff_state"] = "cancelled"  # chủ đã tự xử lý / rút lại: central-brain không nhận nữa
