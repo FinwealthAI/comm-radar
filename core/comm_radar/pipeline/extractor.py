@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -140,9 +141,10 @@ def _open_task_line(t: dict[str, Any], tz: ZoneInfo) -> str:
 
 
 def build_prompt(*, block: Block, chat: dict[str, Any], me: MeProfile, contacts: list[dict[str, Any]],
-                 open_tasks: list[dict[str, Any]], tz: ZoneInfo) -> tuple[str, str]:
+                 open_tasks: list[dict[str, Any]], tz: ZoneInfo, template: str | None = None) -> tuple[str, str]:
+    """template: prompt hệ thống (có {aliases}); None = SYSTEM_PROMPT gốc. Bản đang dùng chọn ở trang /prompt."""
     aliases = ", ".join(f'"{a}"' for a in me.aliases) or "(chưa khai báo)"
-    system = SYSTEM_PROMPT.format(aliases=aliases)
+    system = (template or SYSTEM_PROMPT).format(aliases=aliases)
     is_email = chat.get("platform") in EMAIL_PLATFORMS
     if is_email:
         system += EMAIL_RULES
@@ -192,14 +194,16 @@ def parse_extraction(data: dict[str, Any]) -> tuple[Extraction, int]:
 
 
 class Extractor:
-    def __init__(self, llm: LocalLLM, tz: ZoneInfo) -> None:
+    def __init__(self, llm: LocalLLM, tz: ZoneInfo, template: Callable[[], str | None] | None = None) -> None:
         self.llm = llm
         self.tz = tz
+        self.template = template  # trả prompt hệ thống đang dùng (prompt_tune.template); None = SYSTEM_PROMPT
         self.schema = extraction_json_schema()
 
     async def extract(self, *, block: Block, chat: dict[str, Any], me: MeProfile, contacts: list[dict[str, Any]],
                       open_tasks: list[dict[str, Any]]) -> ExtractionRun:
-        system, user = build_prompt(block=block, chat=chat, me=me, contacts=contacts, open_tasks=open_tasks, tz=self.tz)
+        system, user = build_prompt(block=block, chat=chat, me=me, contacts=contacts, open_tasks=open_tasks, tz=self.tz,
+                                    template=self.template() if self.template else None)
         result = await self.llm.chat_json(system, user, self.schema)
         extraction, rejected = parse_extraction(result.data)
         return ExtractionRun(extraction=extraction, result=result, prompt_text=user, rejected=rejected)

@@ -93,11 +93,26 @@ def _local(value: str | None, tz: ZoneInfo) -> datetime | None:
 
 def eval_cases(db: Database, tz: ZoneInfo, days: int = 30) -> tuple[str, int]:
     """YAML ca eval nháp từ việc đã có phản hồi. Trả (văn bản, số ca). Tin đã bị dọn (RAW_TTL_DAYS) thì bỏ ca."""
+    cases = case_dicts(db, tz, days)
+    head = (
+        "# Ca eval NHÁP sinh từ phản hồi khi duyệt việc (comm-radar /feedback).\n"
+        "# CHỨA TIN NHẮN THẬT: giữ kín, KHÔNG commit vào git. Đọc lại `keywords` trước khi dùng; nên viết lại thành\n"
+        "# hội thoại tự viết khi đưa vào eval/cases. Chạy: comm-radar eval <file này> --report ...\n"
+        f"# {len(cases)} ca · đúng → expect.new · trích sai/không phải của tôi/không cần → expect: {{}} (không được tạo việc)\n"
+    )
+    body = yaml.safe_dump({"cases": cases}, allow_unicode=True, sort_keys=False, width=120) if cases else "cases: []\n"
+    return head + body, len(cases)
+
+
+def case_dicts(db: Database, tz: ZoneInfo, days: int = 30, limit: int | None = None) -> list[dict[str, Any]]:
+    """Ca eval (dạng dict của eval/cases) từ việc đã có phản hồi, mới nhất trước khi có limit. Chỉ dùng trên máy."""
     marks = ", ".join("?" for _ in EXPORTABLE)
     tasks = db.all(
         f"""SELECT t.*, w.chat_type FROM tasks t
               LEFT JOIN watched_chats w ON w.platform = t.platform AND w.chat_id = t.chat_id
              WHERE t.feedback IN ({marks}) AND t.feedback_at >= ? ORDER BY t.id""", (*EXPORTABLE, _since(days)))
+    if limit is not None:
+        tasks = tasks[-limit:]
     cases = []
     for t in tasks:
         ids = json.loads(t["source_message_ids"] or "[]")
@@ -139,11 +154,4 @@ def eval_cases(db: Database, tz: ZoneInfo, days: int = 30) -> tuple[str, int]:
             "messages": messages,
             "expect": expect,
         })
-    head = (
-        "# Ca eval NHÁP sinh từ phản hồi khi duyệt việc (comm-radar /feedback).\n"
-        "# CHỨA TIN NHẮN THẬT: giữ kín, KHÔNG commit vào git. Đọc lại `keywords` trước khi dùng; nên viết lại thành\n"
-        "# hội thoại tự viết khi đưa vào eval/cases. Chạy: comm-radar eval <file này> --report ...\n"
-        f"# {len(cases)} ca · đúng → expect.new · trích sai/không phải của tôi/không cần → expect: {{}} (không được tạo việc)\n"
-    )
-    body = yaml.safe_dump({"cases": cases}, allow_unicode=True, sort_keys=False, width=120) if cases else "cases: []\n"
-    return head + body, len(cases)
+    return cases
