@@ -23,3 +23,12 @@ Thay vào đó:
 - Không commit tên người thật, số điện thoại, email, id chat, nội dung tin nhắn hay bí mật. Ví dụ dùng tên giả.
 - Không ghi log tên người, số tiền hay nội dung tin nhắn; log chỉ ghi id nội bộ, số đếm, trạng thái.
 - Thấy dữ liệu cá nhân hoặc bí mật đã nằm trong lịch sử git: báo người dùng, KHÔNG tự viết lại lịch sử.
+
+## Chỉ nói chuyện với dự án khác qua API / MCP
+
+Bốn dự án (central-brain, comm-radar, private_finance / Ví, health_finwealth) là các thành phần riêng. Một thành phần
+chỉ lấy hay gửi dữ liệu của thành phần khác qua API / MCP mà bên kia mở ra, có token riêng và quyền tối thiểu.
+KHÔNG mở DB, file cấu hình, thư mục dữ liệu hay volume của dự án khác, kể cả chỉ đọc, kể cả làm "đường dự phòng".
+Cần dữ liệu mà bên kia chưa có API: thêm API bên đó (chỉ đọc, đúng phạm vi cần) rồi gọi, không đọc thẳng file.
+Ở đây: comm-radar mở MCP chỉ đọc, `POST /internal/alias-names` và `GET /internal/aliases` (token `NAMES_TOKEN`) cho
+central-brain; nhận việc / tin từ central-brain và iPhone qua `/internal/*`. Không đọc file của central-brain.
