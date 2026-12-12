@@ -70,7 +70,7 @@ class ConnectorStatus(BaseModel):
 
 Action = Literal["new_task", "self_commitment", "update_task", "likely_completed", "follow_up_needed"]
 Urgency = Literal["low", "medium", "high", "critical"]
-DomainTag = Literal["thp", "finwealth", "private_finance", "health", "personal", "other"]
+DomainTag = Literal["work", "private_finance", "health", "personal", "other"]
 # Việc đã thành việc thật chưa: chỉ "confirmed" mới tạo việc mới (xem pipeline/apply.py).
 #   confirmed    đã giao/nhận/chốt rõ ràng, còn phải làm
 #   proposal     mới đề xuất, đang bàn, hỏi ý, chưa ai chốt

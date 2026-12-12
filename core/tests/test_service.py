@@ -171,7 +171,7 @@ def test_mcp_read_only(watched, svc):
         assert init.status_code == 200, init.text
         tools = _rpc(client, "tools/list").json()["result"]["tools"]
         assert {t["name"] for t in tools} == {"list_tasks", "get_pending_requests", "search_recent_discussions",
-                                              "list_broker_events", "list_trade_directives", "get_contact_activity", "get_radar_health"}
+                                              "get_contact_activity", "get_radar_health"}
         assert all(t["annotations"]["readOnlyHint"] for t in tools)
 
         def call(name, args):
@@ -208,26 +208,12 @@ def test_mcp_read_only(watched, svc):
         assert call("search_recent_discussions", {"query": "xoá", "chat_name": "Nhóm-01"})["count"] == 1
         assert call("get_radar_health", {})["llm"]["model"] == svc.llm_model
 
-        today = utcnow().astimezone(svc.tz).date().isoformat()
-        watched.execute("""INSERT INTO broker_events (platform, chat_id, message_row_id, sent_at, kind, symbol,
-                             record_date, effective_date, detail, model, created_at)
-                           VALUES ('telegram', '-100', NULL, ?, 'share_allocation', 'DHT', '2026-10-06', ?,
-                                   'CP thưởng 10:1', 'm', ?)""", (iso(utcnow()), today, iso(utcnow())))
-        call("list_broker_events", {})                                      # lần đầu: chi tiết chờ ẩn danh
-        while pz.pending_count():
-            asyncio.run(pz.scan_once(ner_llm(svc, {})))
-        ev = call("list_broker_events", {})
-        assert ev["count"] == 1 and ev["events"][0]["symbol"] == "DHT" and ev["events"][0]["chat"] == "Nhóm-01"
-        assert ev["events"][0]["detail"] == "CP thưởng 10:1" and ev["events"][0]["effective_date"] == today
-        assert call("list_broker_events", {"kind": "cash_dividend_paid"})["count"] == 0
-
         # chat tắt "ra MCP": vẫn trong DB, không bao giờ hiện qua MCP
         chat = repo.get_chat(watched, "telegram", "-100")
         repo.update_chat(watched, chat["id"], {"mcp_visible": 0})
         assert call("list_tasks", {})["count"] == 0
         assert call("get_pending_requests", {})["count"] == 0
         assert call("search_recent_discussions", {"query": "huong dan"})["count"] == 0
-        assert call("list_broker_events", {})["count"] == 0
 
 
 # ------------------------------------------------------------------ engine

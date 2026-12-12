@@ -44,7 +44,7 @@ defaults:                       # áp cho mọi ca trong file (ca có thể ghi 
 cases:
   - id: dm-bao-cao-truoc-3h     # duy nhất
     note: mô tả ngắn
-    chat: {platform: zalo, id: u-hung, name: Anh Hùng, type: dm, domain: thp}   # type dm|group; domain = chủ đề mặc định
+    chat: {platform: zalo, id: u-hung, name: Anh Hùng, type: dm, domain: work}   # type dm|group; domain = chủ đề mặc định
     contacts: [{name: Anh Hùng, sender_id: u-hung, vip: true, role: khách hàng lớn}]
     open_tasks:                 # việc đang mở trước khi tin đến (để thử cập nhật/xong/nhắc lại)
       - {ref: T1, title: "Gửi bảng lãi lỗ…", requester: Anh Hùng, deadline: "2026-12-03 15:00"}
@@ -57,11 +57,11 @@ cases:
       - {from: Sếp, attachment: file, file: "BCTC.pdf", reply_to: q1, forwarded_from: "Kênh X"}
     expect:                     # bỏ trống ({}) = ca KHÔNG có việc
       new:                      # việc mới phải được tạo
-        - keywords: ["lãi lỗ|danh mục"]   # mỗi phần tử phải có trong tiêu đề/câu trích; "a|b" = một trong hai; không phân biệt dấu
+        - keywords: ["lãi lỗ|báo cáo"]    # mỗi phần tử phải có trong tiêu đề/câu trích; "a|b" = một trong hai; không phân biệt dấu
           deadline: "2026-12-03 15:00"    # hoặc "2026-12-03" (chỉ so ngày), danh sách phương án, hoặc null = không được có hạn
           kind: requested                 # requested | self_commitment
           urgency_min: high
-          domain: thp
+          domain: work
       updated: [{task: T1, deadline: "2026-12-04 11:00"}]   # hoặc [T1]
       done: [T1]                # việc chuyển "có vẻ đã xong"
       follow_up: [T1]           # việc cần nhắc lại (người giao hỏi lại)

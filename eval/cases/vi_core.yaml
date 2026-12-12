@@ -10,7 +10,7 @@ cases:
   # ------------------------------------------------------------------ được giao việc
   - id: dm-bao-cao-truoc-3h
     note: Khách VIP giao việc rõ, hạn trong ngày
-    chat: {platform: zalo, id: u-hung, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-hung, name: Anh Hùng, type: dm, domain: work}
     contacts: [{name: Anh Hùng, sender_id: u-hung, vip: true, role: khách hàng lớn}]
     messages:
       - {from: Anh Hùng, sender_id: u-hung, at: "09:10", text: "Tài ơi gửi anh bảng lãi lỗ danh mục tháng 11 trước 3h chiều nay nhé"}
@@ -19,7 +19,7 @@ cases:
 
   - id: group-dat-lenh-gap
     note: Lệnh mua trong nhóm khách, có nhắc tên, cần làm ngay
-    chat: {platform: zalo, id: g-vip, name: Nhóm KH VIP, type: group, domain: thp}
+    chat: {platform: zalo, id: g-vip, name: Nhóm KH VIP, type: group, domain: work}
     messages:
       - {from: Chị Mai, at: "10:02", text: "@Tài đặt giúp chị mua 2.000 HPG giá 26.5 phiên chiều nay nhé, gấp"}
     expect:
@@ -27,7 +27,7 @@ cases:
 
   - id: dm-goi-lai-mai-9h
     note: Hạn tương đối "mai 9h"
-    chat: {platform: telegram, id: u-lan, name: Chị Lan, type: dm, domain: thp}
+    chat: {platform: telegram, id: u-lan, name: Chị Lan, type: dm, domain: work}
     messages:
       - {from: Chị Lan, at: "16:40", text: "Mai 9h em gọi lại cho chú Ba giúp chị, chú hỏi về cổ tức VNM"}
     expect:
@@ -35,7 +35,7 @@ cases:
 
   - id: dm-thu-6-tuan-sau
     note: Hạn "thứ 6 tuần sau"
-    chat: {platform: zalo, id: u-binh, name: Anh Bình, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-binh, name: Anh Bình, type: dm, domain: work}
     messages:
       - {from: Anh Bình, at: "11:20", text: "Thứ 6 tuần sau em nộp giúp anh hồ sơ mở tài khoản margin nhé"}
     expect:
@@ -43,7 +43,7 @@ cases:
 
   - id: dm-cuoi-thang
     note: Hạn "cuối tháng" (chấp nhận 30 hoặc 31/12)
-    chat: {platform: zalo, id: u-lan2, name: Chị Lan Anh, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-lan2, name: Chị Lan Anh, type: dm, domain: work}
     messages:
       - {from: Chị Lan Anh, at: "14:00", text: "Cuối tháng em tổng hợp giúp chị sao kê cổ tức cả năm nay nha"}
     expect:
@@ -51,7 +51,7 @@ cases:
 
   - id: dm-viec-tach-nhieu-tin
     note: Yêu cầu tách ra 3 tin liên tiếp
-    chat: {platform: telegram, id: u-hung2, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: telegram, id: u-hung2, name: Anh Hùng, type: dm, domain: work}
     messages:
       - {from: Anh Hùng, at: "08:30", text: "Tài ơi"}
       - {from: Anh Hùng, at: "08:30", text: "cái hợp đồng uỷ quyền giao dịch hôm qua"}
@@ -61,7 +61,7 @@ cases:
 
   - id: anh-kem-chu-thich
     note: Việc nằm trong chú thích ảnh
-    chat: {platform: zalo, id: u-thu, name: Chị Thu, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-thu, name: Chị Thu, type: dm, domain: work}
     messages:
       - {from: Chị Thu, at: "13:05", attachment: image, caption: "Em kiểm tra giúp chị lệnh này sao chưa khớp vậy"}
     expect:
@@ -69,7 +69,7 @@ cases:
 
   - id: file-bctc-tom-tat
     note: File đính kèm + yêu cầu, hạn theo giờ họp
-    chat: {platform: telegram, id: g-phong, name: Phòng Môi giới, type: group, domain: thp}
+    chat: {platform: telegram, id: g-phong, name: Phòng Môi giới, type: group, domain: work}
     contacts: [{name: Sếp Dũng, vip: true, role: trưởng phòng}]
     messages:
       - {from: Sếp Dũng, at: "10:15", attachment: file, file: "BCTC_HPG_Q3_2026.pdf"}
@@ -79,7 +79,7 @@ cases:
 
   - id: tra-loi-tin-cu
     note: Tin mới trả lời một câu hỏi trong ngữ cảnh — việc là câu hỏi cũ
-    chat: {platform: zalo, id: u-khoa, name: Anh Khoa, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-khoa, name: Anh Khoa, type: dm, domain: work}
     context:
       - {mid: q1, from: Anh Khoa, at: "2026-12-02 20:10", text: "Em xem giúp anh có nên cơ cấu lại danh mục, bớt bất động sản không"}
     messages:
@@ -89,7 +89,7 @@ cases:
 
   - id: zalo-giao-viec
     note: Tính năng "Giao việc" của Zalo
-    chat: {platform: zalo, id: g-phong2, name: Phòng MG Chi nhánh 3, type: group, domain: thp}
+    chat: {platform: zalo, id: g-phong2, name: Phòng MG Chi nhánh 3, type: group, domain: work}
     messages:
       - {from: Sếp Dũng, at: "09:00", text: "[Giao việc] Tài cập nhật bảng phí giao dịch mới gửi khách trong tuần này"}
     expect:
@@ -97,7 +97,7 @@ cases:
 
   - id: margin-call-khan
     note: Margin call — khẩn cấp, cần gọi khách ngay
-    chat: {platform: telegram, id: g-rui-ro, name: Quản trị rủi ro, type: group, domain: thp}
+    chat: {platform: telegram, id: g-rui-ro, name: Quản trị rủi ro, type: group, domain: work}
     messages:
       - {from: Phòng Rủi ro, at: "09:20", text: "GẤP: TK 058C123456 của anh Hùng bị call margin, hôm nay phải nộp thêm 200tr. Tài gọi khách ngay"}
     expect:
@@ -119,17 +119,17 @@ cases:
     expect:
       new: [{keywords: ["tái khám|lịch khám|khám"], deadline: "2026-12-05", domain: health}]
 
-  - id: finwealth-review-pr
-    note: Việc nền tảng Finwealth
-    chat: {platform: telegram, id: g-fw-dev, name: Finwealth Dev, type: group, domain: finwealth}
+  - id: dev-review-pr
+    note: Việc nhóm phát triển phần mềm
+    chat: {platform: telegram, id: g-dev, name: Nhóm Dev, type: group, domain: work}
     messages:
       - {from: Minh, at: "14:10", text: "Tài review giúp PR cảnh báo giá trước khi release tối nay nhé"}
     expect:
-      new: [{keywords: ["review|PR"], deadline: "2026-12-03", domain: finwealth}]
+      new: [{keywords: ["review|PR"], deadline: "2026-12-03", domain: work}]
 
   - id: tron-tieng-anh
     note: Tin lẫn tiếng Anh, "EOD"
-    chat: {platform: whatsapp, id: "6591234567@s.whatsapp.net", name: Mr. David, type: dm, domain: thp}
+    chat: {platform: whatsapp, id: "6591234567@s.whatsapp.net", name: Mr. David, type: dm, domain: work}
     messages:
       - {from: Mr. David, at: "10:45", text: "Tin pls send me the updated watchlist by EOD, thanks"}
     expect:
@@ -138,7 +138,7 @@ cases:
   # ------------------------------------------------------------------ tự hứa
   - id: tu-hua-trong-dm
     note: TÔI tự hứa gửi báo cáo lúc 4h
-    chat: {platform: zalo, id: u-hung3, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-hung3, name: Anh Hùng, type: dm, domain: work}
     messages:
       - {from: Anh Hùng, at: "09:00", text: "Bao giờ có báo cáo vậy em?"}
       - {from: me, at: "09:02", text: "Dạ 4h chiều nay em gửi anh nhé"}
@@ -147,7 +147,7 @@ cases:
 
   - id: tu-hua-trong-nhom
     note: TÔI tự nhận việc trong nhóm
-    chat: {platform: zalo, id: g-vip2, name: Nhóm KH Thân Thiết, type: group, domain: thp}
+    chat: {platform: zalo, id: g-vip2, name: Nhóm KH Thân Thiết, type: group, domain: work}
     messages:
       - {from: Cô Hạnh, at: "11:00", text: "Phí lưu ký năm nay tính sao vậy mọi người?"}
       - {from: me, at: "11:03", text: "Để em kiểm tra lại phí lưu ký rồi báo cả nhà sau ạ"}
@@ -157,7 +157,7 @@ cases:
   # ------------------------------------------------------------------ việc đang mở
   - id: doi-han-viec-mo
     note: Khách lùi hạn của việc đang mở
-    chat: {platform: zalo, id: u-hung4, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-hung4, name: Anh Hùng, type: dm, domain: work}
     open_tasks:
       - {ref: T1, title: "Gửi bảng lãi lỗ danh mục tháng 11 cho anh Hùng", requester: Anh Hùng, deadline: "2026-12-03 15:00"}
     messages:
@@ -167,7 +167,7 @@ cases:
 
   - id: bao-xong-viec-mo
     note: TÔI báo đã làm xong việc đang mở
-    chat: {platform: zalo, id: u-lan3, name: Chị Lan, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-lan3, name: Chị Lan, type: dm, domain: work}
     open_tasks:
       - {ref: T1, title: "Gửi sao kê cổ tức năm 2026 cho chị Lan", requester: Chị Lan}
     messages:
@@ -178,7 +178,7 @@ cases:
 
   - id: khach-hoi-lai-viec-tre
     note: Khách hỏi lại việc chưa làm → cần nhắc lại
-    chat: {platform: telegram, id: u-hung5, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: telegram, id: u-hung5, name: Anh Hùng, type: dm, domain: work}
     open_tasks:
       - {ref: T1, title: "Gửi file phân tích VNM cho anh Hùng", requester: Anh Hùng, deadline: "2026-12-02 17:00"}
     messages:
@@ -188,7 +188,7 @@ cases:
 
   - id: doi-chi-tiet-lenh
     note: Khách đổi khối lượng/giá của lệnh đang mở
-    chat: {platform: zalo, id: g-vip3, name: Nhóm KH VIP 2, type: group, domain: thp}
+    chat: {platform: zalo, id: g-vip3, name: Nhóm KH VIP 2, type: group, domain: work}
     open_tasks:
       - {ref: T1, title: "Đặt mua 2.000 HPG giá 26.5 cho chị Mai", requester: Chị Mai}
     messages:
@@ -207,14 +207,14 @@ cases:
 
   - id: tin-thi-truong-chuyen-tiep
     note: Tin thị trường chuyển tiếp
-    chat: {platform: telegram, id: g-tin, name: Tin nhanh CK, type: group, domain: thp}
+    chat: {platform: telegram, id: g-tin, name: Tin nhanh CK, type: group, domain: work}
     messages:
       - {from: Admin, at: "15:10", forwarded_from: "Kênh Tin Chứng Khoán", text: "VN-Index giảm 15 điểm, khối ngoại bán ròng 500 tỷ, tập trung VHM, VNM"}
     expect: {}
 
   - id: giao-cho-nguoi-khac
     note: Giao việc cho người khác trong nhóm
-    chat: {platform: zalo, id: g-phong3, name: Phòng MG Chi nhánh 3, type: group, domain: thp}
+    chat: {platform: zalo, id: g-phong3, name: Phòng MG Chi nhánh 3, type: group, domain: work}
     messages:
       - {from: Sếp Dũng, at: "09:40", text: "Lan ơi em gửi chú Ba bảng phí mới giúp anh nhé"}
       - {from: Lan, at: "09:41", text: "Dạ em gửi liền anh"}
@@ -222,14 +222,14 @@ cases:
 
   - id: cam-on-chung-chung
     note: Lời cảm ơn, không có yêu cầu
-    chat: {platform: zalo, id: u-hung6, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-hung6, name: Anh Hùng, type: dm, domain: work}
     messages:
       - {from: Anh Hùng, at: "15:00", text: "Hôm nay lãi đẹp, cảm ơn em nhiều nhé"}
     expect: {}
 
   - id: hoi-chung-trong-nhom-lon
     note: Câu hỏi chung trong nhóm đông, không gọi tên tôi
-    chat: {platform: telegram, id: g-dong, name: Cộng đồng đầu tư F0, type: group, domain: thp}
+    chat: {platform: telegram, id: g-dong, name: Cộng đồng đầu tư F0, type: group, domain: work}
     messages:
       - {from: Nam F0, at: "10:00", text: "Mọi người thấy FPT tuần này thế nào?"}
       - {from: Hải, at: "10:02", text: "Chắc đi ngang thôi"}
@@ -251,14 +251,14 @@ cases:
 
   - id: chi-tin-thoai
     note: Chỉ có tin thoại, chưa chuyển thành chữ
-    chat: {platform: zalo, id: u-chu-ba, name: Chú Ba, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-chu-ba, name: Chú Ba, type: dm, domain: work}
     messages:
       - {from: Chú Ba, at: "11:11", attachment: voice}
     expect: {}
 
   - id: da-vang-ok
     note: Chào kết, xác nhận
-    chat: {platform: zalo, id: u-thu2, name: Chị Thu, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-thu2, name: Chị Thu, type: dm, domain: work}
     messages:
       - {from: me, at: "16:00", text: "Dạ vâng ạ"}
       - {from: Chị Thu, at: "16:01", text: "Ok em 👍"}
@@ -266,7 +266,7 @@ cases:
 
   - id: viec-chi-trong-ngu-canh
     note: Yêu cầu cũ chỉ nằm trong ngữ cảnh (đã xử lý), tin mới không có việc
-    chat: {platform: zalo, id: u-binh2, name: Anh Bình, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-binh2, name: Anh Bình, type: dm, domain: work}
     context:
       - {from: Anh Bình, at: "2026-12-02 09:00", text: "Em gửi anh báo cáo ngành ngân hàng nhé"}
       - {from: me, at: "2026-12-02 09:05", text: "Dạ em gửi anh rồi ạ"}
@@ -284,7 +284,7 @@ cases:
   # ------------------------------------------------------------------ chỉ giữ việc đã chốt, có hành động rõ ràng
   - id: de-xuat-chua-chot
     note: Đang bàn, chỉ là đề xuất, chưa ai chốt → không có việc
-    chat: {platform: zalo, id: g-team, name: Team MG, type: group, domain: thp}
+    chat: {platform: zalo, id: g-team, name: Team MG, type: group, domain: work}
     messages:
       - {from: Quân, at: "14:00", text: "Hay tuần sau mình tổ chức buổi hội thảo cho khách về cổ phiếu ngân hàng nhỉ?"}
       - {from: me, at: "14:05", text: "Ý cũng hay, để anh tính thêm, chưa chắc kịp"}
@@ -293,7 +293,7 @@ cases:
 
   - id: de-xuat-hoi-y-khach
     note: Khách hỏi ý có nên mua, TÔI chỉ trao đổi, chưa chốt lệnh
-    chat: {platform: zalo, id: u-hoa, name: Chị Hoa, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-hoa, name: Chị Hoa, type: dm, domain: work}
     messages:
       - {from: Chị Hoa, at: "10:00", text: "Em thấy có nên gom thêm ít MWG không?"}
       - {from: me, at: "10:03", text: "Dạ chắc chị chờ qua kết quả kinh doanh rồi tính chị ạ"}
@@ -312,7 +312,7 @@ cases:
 
   - id: lam-xong-ngay-trong-chat
     note: Được nhờ và làm xong ngay trong hội thoại → không có việc
-    chat: {platform: zalo, id: u-thu3, name: Chị Thu, type: dm, domain: thp}
+    chat: {platform: zalo, id: u-thu3, name: Chị Thu, type: dm, domain: work}
     messages:
       - {from: Chị Thu, at: "09:00", text: "Em gửi chị số tài khoản chứng khoán của chị với"}
       - {from: me, at: "09:01", text: "Dạ số tài khoản của chị là 068C123456 ạ"}
@@ -321,7 +321,7 @@ cases:
 
   - id: lam-xong-ngay-gui-file
     note: Được nhờ gửi file, TÔI gửi luôn → không có việc
-    chat: {platform: telegram, id: u-binh3, name: Anh Bình, type: dm, domain: thp}
+    chat: {platform: telegram, id: u-binh3, name: Anh Bình, type: dm, domain: work}
     messages:
       - {from: Anh Bình, at: "15:00", text: "Gửi anh mẫu hợp đồng margin nhé"}
       - {from: me, at: "15:02", attachment: file, file: "Mau_HD_margin.pdf"}
@@ -338,7 +338,7 @@ cases:
 
   - id: dan-do-chung-chung-nhan-vien
     note: TÔI động viên nhân viên chung chung → không có việc
-    chat: {platform: zalo, id: g-team2, name: Team MG, type: group, domain: thp}
+    chat: {platform: zalo, id: g-team2, name: Team MG, type: group, domain: work}
     messages:
       - {from: me, at: "08:00", text: "Tuần này thị trường biến động, cả team cố lên nhé, nhớ để ý tài khoản khách"}
       - {from: Quân, at: "08:01", text: "Dạ anh"}

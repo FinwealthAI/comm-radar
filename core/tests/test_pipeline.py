@@ -271,7 +271,7 @@ def _item(**kw):
     base = {"action": "new_task", "title": "Gửi báo cáo danh mục tháng 11 cho anh Hùng", "requester": "Hùng",
             "assignee_is_me": "yes", "deadline": "2026-12-04 17:00", "urgency": "high", "confidence": 0.9,
             "exact_quote": "em gửi anh báo cáo danh mục tháng 11 trước 5h chiều mai nhé", "quote_ref": 1,
-            "source_refs": [1], "domain_tag": "thp", "matched_task_id": None}
+            "source_refs": [1], "domain_tag": "work", "matched_task_id": None}
     base.update(kw)
     return base
 
@@ -296,7 +296,7 @@ def test_process_creates_task_and_marks_processed(watched, settings):
     assert result.error is None and result.processed == 2
     assert len(result.notices) == 1 and result.notices[0].kind == "new" and result.notices[0].urgent
     task = repo.get_task(watched, result.notices[0].task_id)
-    assert task["status"] == "candidate" and task["requester_name"] == "Anh Hùng" and task["domain_tag"] == "thp"
+    assert task["status"] == "candidate" and task["requester_name"] == "Anh Hùng" and task["domain_tag"] == "work"
     ext = watched.one("SELECT * FROM extractions WHERE id = ?", (task["extraction_id"],))
     assert ext is not None and ext["chat_id"] == "-100"            # việc trỏ về lượt trích sinh ra nó
     assert repo.queue_stats(watched)["pending"] == 0

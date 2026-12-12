@@ -147,10 +147,10 @@ def test_task_detail_and_edit(web):
     token = _csrf(client, f"/tasks/{tid}")
     client.post(f"/tasks/{tid}/edit", auth=AUTH, headers=ORIGIN,
                 data={"csrf": token, "title": "Gửi sao kê", "deadline": "2026-12-04T15:00", "urgency": "high",
-                      "domain_tag": "thp", "status": "in_progress"})
+                      "domain_tag": "work", "status": "in_progress"})
     task = repo.get_task(db, tid)
     assert (task["title"], task["deadline_at"], task["urgency"], task["domain_tag"], task["status"]) == (
-        "Gửi sao kê", "2026-12-04T08:00:00+00:00", "high", "thp", "in_progress")
+        "Gửi sao kê", "2026-12-04T08:00:00+00:00", "high", "work", "in_progress")
     assert task["deadline_alerted_at"] is None
     assert repo.task_events(db, tid)[-1]["kind"] == "edited"
     r = client.post(f"/tasks/{tid}/edit", auth=AUTH, headers=ORIGIN, follow_redirects=False,
@@ -167,9 +167,9 @@ def test_chats_and_contacts(web):
     token = _csrf(client, "/chats")
     client.post(f"/chats/{chat['id']}", auth=AUTH, headers=ORIGIN,
                 data={"csrf": token, "enabled": "1", "extract_enabled": "1", "debounce_seconds": "0",
-                      "default_domain_tag": "thp", "priority_weight": "2"})
+                      "default_domain_tag": "work", "priority_weight": "2"})
     chat = repo.get_chat(db, "zalo", "g1")
-    assert (chat["enabled"], chat["debounce_seconds"], chat["default_domain_tag"], chat["source"]) == (1, 0, "thp", "web")
+    assert (chat["enabled"], chat["debounce_seconds"], chat["default_domain_tag"], chat["source"]) == (1, 0, "work", "web")
     assert chat["mcp_visible"] == 0 and "Ra MCP" in client.get("/chats", auth=AUTH).text   # ô bỏ chọn → không ra MCP
     client.post(f"/chats/{chat['id']}", auth=AUTH, headers=ORIGIN,
                 data={"csrf": token, "enabled": "1", "extract_enabled": "1", "mcp_visible": "1"})

@@ -11,7 +11,7 @@ Code không chứa tên, số điện thoại, chat id, máy chủ hay khoá c�
 | File của bạn | Chép từ | Chứa gì |
 |---|---|---|
 | `.env` | `.env.example` | Khoá, token, mật khẩu web, IP/tên máy (Tailscale), LLM cục bộ, bot Telegram, Gmail, sao lưu |
-| `config/radar.yaml` | `config/radar.example.yaml` | Bạn là ai (`me.aliases`), chat và liên hệ được theo dõi, nhà đầu tư chỉ đạo mua (tuỳ chọn) |
+| `config/radar.yaml` | `config/radar.example.yaml` | Bạn là ai (`me.aliases`), chat và liên hệ được theo dõi, người cần theo dõi nhịp trả lời (tuỳ chọn) |
 | `config/aliases.yaml` | `config/aliases.example.yaml` | Bảng bí danh tên thật → bí danh trước khi dữ liệu ra MCP; central-brain chép về qua `GET /internal/aliases` (token `NAMES_TOKEN`), không đọc thẳng file này |
 
 ```bash
@@ -23,9 +23,8 @@ cp config/aliases.example.yaml config/aliases.yaml && chmod 600 config/aliases.y
 
 Lịch chạy (sao lưu, canh core): `deploy/crontab.example` dùng `$HOME/workspace/comm-radar`, đổi nếu để dự án chỗ khác.
 
-Một số phần vẫn theo nghề môi giới chứng khoán Việt Nam (người dùng gốc): nhãn mảng việc `thp`, `finwealth`,
-`private_finance`, `health` và việc đọc thư CTCK (`broker_events.py`). Không dùng thì cứ để: chúng chỉ là nhãn/bộ lọc,
-không cần cấu hình.
+Nhãn mảng việc có sẵn: `work`, `private_finance`, `health`, `personal`, `other`. LLM tự gắn nhãn; mỗi chat có thể đặt
+nhãn mặc định trong `radar.yaml` hoặc trên web UI.
 
 ## Thử / kiểm thử trên DB mẫu (dữ liệu bịa)
 

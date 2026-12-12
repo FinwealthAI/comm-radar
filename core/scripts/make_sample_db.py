@@ -9,16 +9,15 @@ Cách dùng (chạy từ thư mục core/ hoặc bất kỳ đâu):
 Ghi ra trong thư mục đích:
     sample.db      SQLite THƯỜNG (không mã hoá, KHÔNG dùng DB_KEY — giống test trong core/tests); lược đồ = db.py
     aliases.yaml   bảng bí danh giả (theo config/aliases.example.yaml)
-    radar.yaml     cấu hình giả: me, chat, liên hệ, người chỉ đạo mua (theo config/radar.example.yaml)
+    radar.yaml     cấu hình giả: me, chat, liên hệ, người theo dõi nhịp trả lời (theo config/radar.example.yaml)
     sample.env     biến môi trường giả để chạy app trên DB này (token / ALIAS_KEY / mật khẩu web đều bịa)
 
 Tất định: cùng tham số → cùng nội dung (đồng hồ cố định --now, không dùng số ngẫu nhiên). Bí danh tự sinh NG-xxxxx phụ
 thuộc ALIAS_KEY, nên khi chạy app/MCP trên DB này hãy dùng đúng --alias-key (mặc định ghi trong sample.env).
 
 Dữ liệu: chat Telegram / Zalo / WhatsApp / Viber / Gmail / mail công ty (một chat ẩn khỏi MCP, một chat mới phát hiện
-chưa theo dõi), tin nhắn tiếng Việt bịa (giao việc, chỉ đạo mua kiểu "mua 1000 ABC giá 25", thư CTCK phân bổ cổ phiếu,
-tin gửi trùng), việc ở đủ trạng thái, liên hệ bịa (một người trên hai nền tảng), chỉ đạo mua / sự kiện CTCK đã trích,
-lần trích LLM, trạng thái connector, hàng đợi bot, và kết quả dò dữ liệu cá nhân (LLM giả, chạy đúng code pseudonym.py).
+chưa theo dõi), tin nhắn tiếng Việt bịa (giao việc, hẹn lịch, thư thông báo, tin gửi trùng), việc ở đủ trạng thái, liên
+hệ bịa (một người trên hai nền tảng), lần trích LLM, trạng thái connector, hàng đợi bot, và kết quả dò dữ liệu cá nhân (LLM giả, chạy đúng code pseudonym.py).
 Tên người, số điện thoại (0900000001…), email (@example.com) đều bịa. KHÔNG bao giờ ghi vào data/ của repo.
 """
 
@@ -48,7 +47,7 @@ ME_SENDER = "me"
 HUNG_TG, HUNG_ZL = "tg-u-101", "zl-u-201"          # Anh Hùng: cùng một người trên Telegram và Zalo
 DUNG_TG = "tg-u-102"                                 # Sếp Dũng
 MAI_ZL = "zl-u-202"                                  # Chị Mai
-LAN_WA = "84900000001@s.whatsapp.net"                # Ms Lan — người gửi chỉ đạo mua
+LAN_WA = "84900000001@s.whatsapp.net"                # Chị Lan — khách hàng, theo dõi nhịp trả lời
 BINH_VB = "vb-u-301"                                 # Chú Bình (không có trong bảng bí danh → LLM dò ra)
 C_ZL = "zl-u-203"                                    # Lê Văn C (đồng nghiệp, không có trong bảng)
 MOM_ZL = "zl-u-299"                                  # chat gia đình (ẩn khỏi MCP)
@@ -65,32 +64,32 @@ RADAR_YAML = f"""\
 # Cấu hình GIẢ cho DB mẫu (make_sample_db.py) — không phải cấu hình thật của ai.
 me:
   aliases: ["Nam", "em Nam", "anh Nam"]
-  note: "Môi giới chứng khoán; khách gọi 'em', đồng nghiệp gọi 'Nam'"
+  note: "Nhân viên kinh doanh; khách gọi 'em', đồng nghiệp gọi 'Nam'"
   emails: ["nam@example.com"]
   names: ["Nguyễn Văn Nam"]
 
 chats:
-  - {{platform: telegram, chat_id: "{TG_GROUP}", name: "Nhóm KH VIP", urgent_alert: true, domain_tag: thp}}
+  - {{platform: telegram, chat_id: "{TG_GROUP}", name: "Nhóm khách hàng", urgent_alert: true, domain_tag: work}}
   - {{platform: telegram, chat_id: "{TG_DM}", name: "Anh Hùng"}}
-  - {{platform: zalo, chat_id: "{ZL_GROUP}", name: "Nhóm môi giới chi nhánh 1", domain_tag: thp}}
+  - {{platform: zalo, chat_id: "{ZL_GROUP}", name: "Nhóm kinh doanh chi nhánh 1", domain_tag: work}}
   - {{platform: zalo, chat_id: "{ZL_DM}", name: "Chị Mai"}}
   - {{platform: zalo, chat_id: "{ZL_FAMILY}", name: "Gia đình", mcp: false, domain_tag: personal}}
-  - {{platform: whatsapp, chat_id: "{WA_GROUP}", name: "Nhóm đầu tư Ms Lan", domain_tag: thp}}
-  - {{platform: whatsapp, chat_id: "{WA_DM}", name: "Ms Lan", domain_tag: thp}}
+  - {{platform: whatsapp, chat_id: "{WA_GROUP}", name: "Nhóm dự án chị Lan", domain_tag: work}}
+  - {{platform: whatsapp, chat_id: "{WA_DM}", name: "Chị Lan", domain_tag: work}}
   - {{platform: viber, chat_id: "{VB_DM}", name: "Chú Bình"}}
   - {{platform: gmail, chat_id: "{GMAIL}", name: "Gmail"}}
-  - {{platform: work_mail, chat_id: "{WORK_MAIL}", name: "Mail công ty", domain_tag: thp}}
+  - {{platform: work_mail, chat_id: "{WORK_MAIL}", name: "Mail công ty", domain_tag: work}}
 
 contacts:
   - {{platform: telegram, sender_id: "{HUNG_TG}", name: "Anh Hùng", vip: true, role: "khách hàng lớn", person: "Hùng"}}
   - {{platform: zalo, sender_id: "{HUNG_ZL}", name: "Anh Hùng", vip: true, person: "Hùng"}}
   - {{platform: telegram, sender_id: "{DUNG_TG}", name: "Sếp Dũng", role: "trưởng phòng"}}
   - {{platform: zalo, sender_id: "{MAI_ZL}", name: "Chị Mai", role: "khách hàng"}}
-  - {{platform: whatsapp, sender_id: "{LAN_WA}", name: "Ms Lan", vip: true, role: "nhà đầu tư"}}
+  - {{platform: whatsapp, sender_id: "{LAN_WA}", name: "Chị Lan", vip: true, role: "khách hàng"}}
 
-msup_directive_senders: ["whatsapp:{LAN_WA}"]
-trade_directive_investor: "Ms Lan"
-trade_directive_portfolio: "msup"
+watched_contacts:
+  - name: "Chị Lan"
+    senders: ["whatsapp:{LAN_WA}"]
 """
 
 ALIASES_YAML = """\
@@ -105,10 +104,10 @@ entries:
     phones: ["0900000002"]
   - alias: Sếp-D
     names: ["Sếp Dũng"]
-  - alias: NĐT-L
-    names: ["Ms Lan", "Lê Thị Lan", "chị Lan"]
+  - alias: KH-L
+    names: ["Chị Lan", "Lê Thị Lan"]
   - alias: Nhóm-01
-    names: ["Nhóm KH VIP"]
+    names: ["Nhóm khách hàng"]
 """
 
 # Tên mà "LLM dò dữ liệu cá nhân" giả sẽ tìm thấy (chuỗi → loại); phần còn lại do bảng bí danh / mẫu cố định lo.
@@ -166,80 +165,71 @@ CHAT_TYPES = {TG_GROUP: "group", TG_DM: "dm", ZL_GROUP: "group", ZL_DM: "dm", ZL
 
 # (phút trước NOW, platform, chat_id, message_id, sender_id, sender_name, text, state)
 MESSAGES: list[tuple[float, str, str, str, str, str, str, str]] = [
-    # Telegram nhóm KH VIP: giao việc, tin gửi trùng, chỉ thị giao dịch
-    (2900, "telegram", TG_GROUP, "tg1", HUNG_TG, "Anh Hùng", "Em Nam gửi anh báo cáo danh mục tháng 11 trước thứ 6 nhé", "processed"),
+    # Telegram nhóm khách hàng: giao việc, tin gửi trùng
+    (2900, "telegram", TG_GROUP, "tg1", HUNG_TG, "Anh Hùng", "Em Nam gửi anh báo giá tháng 11 trước thứ 6 nhé", "processed"),
     (2890, "telegram", TG_GROUP, "tg2", ME_SENDER, "Nam", "Dạ em gửi anh trong tuần ạ", "processed"),
-    (1500, "telegram", TG_GROUP, "tg3", DUNG_TG, "Sếp Dũng", "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục margin, gửi trước 15h mai", "processed"),
-    (1499, "telegram", TG_GROUP, "tg4", DUNG_TG, "Sếp Dũng", "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục margin, gửi trước 15h mai", "processed"),
-    (300, "telegram", TG_GROUP, "tg5", HUNG_TG, "Anh Hùng", "Em đặt giúp anh mua 1000 ABC giá 25 nhé, phiên chiều", "pending"),
-    (298, "telegram", TG_GROUP, "tg6", HUNG_TG, "Anh Hùng", "Nhắc em gửi báo cáo danh mục cho anh luôn nha", "pending"),
-    (296, "telegram", TG_GROUP, "tg7", HUNG_TG, "Anh Hùng", "mua 1.000 ABC giá 25 giúp anh nhé em", "pending"),
+    (1500, "telegram", TG_GROUP, "tg3", DUNG_TG, "Sếp Dũng", "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục hợp đồng, gửi trước 15h mai", "processed"),
+    (1499, "telegram", TG_GROUP, "tg4", DUNG_TG, "Sếp Dũng", "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục hợp đồng, gửi trước 15h mai", "processed"),
+    (300, "telegram", TG_GROUP, "tg5", HUNG_TG, "Anh Hùng", "Em giữ giúp anh 10 suất hội thảo chiều thứ 7 nhé", "pending"),
+    (298, "telegram", TG_GROUP, "tg6", HUNG_TG, "Anh Hùng", "Nhắc em gửi báo giá cho anh luôn nha", "pending"),
+    (296, "telegram", TG_GROUP, "tg7", HUNG_TG, "Anh Hùng", "giữ 10 suất hội thảo thứ 7 giúp anh nhé em", "pending"),
     (290, "telegram", TG_GROUP, "tg8", HUNG_TG, "Anh Hùng", "SĐT mới của anh 0900000001, mail hung@example.com", "pending"),
     # Telegram DM với Anh Hùng
-    (700, "telegram", TG_DM, "tgd1", HUNG_TG, "Anh Hùng", "Em kiểm tra giúp anh sức mua tài khoản STK 0001234567 với", "processed"),
+    (700, "telegram", TG_DM, "tgd1", HUNG_TG, "Anh Hùng", "Em kiểm tra giúp anh công nợ tài khoản STK 0001234567 với", "processed"),
     (690, "telegram", TG_DM, "tgd2", ME_SENDER, "Nam", "Dạ em kiểm tra rồi báo anh ạ", "processed"),
-    # Zalo nhóm môi giới
+    # Zalo nhóm kinh doanh
     (2000, "zalo", ZL_GROUP, "zl1", C_ZL, "Lê Văn C", "Anh Nam ơi chiều nay họp giao ban lúc 16h, anh chuẩn bị số liệu doanh số tuần nha", "processed"),
-    (1990, "zalo", ZL_GROUP, "zl2", HUNG_ZL, "Anh Hùng", "Cho anh hỏi lịch chốt quyền HPG với", "processed"),
-    (1200, "zalo", ZL_GROUP, "zl3", C_ZL, "Lê Văn C", "Khách Trần Thị B nhờ anh Nam gọi lại tư vấn mở tài khoản", "processed"),
+    (1990, "zalo", ZL_GROUP, "zl2", HUNG_ZL, "Anh Hùng", "Cho anh hỏi lịch giao hàng đợt sau với", "processed"),
+    (1200, "zalo", ZL_GROUP, "zl3", C_ZL, "Lê Văn C", "Khách Trần Thị B nhờ anh Nam gọi lại tư vấn gói dịch vụ", "processed"),
     # Zalo DM chị Mai
     (800, "zalo", ZL_DM, "zld1", MAI_ZL, "Chị Mai", "Em ơi chuyển giúp chị 50 triệu sang tài khoản con gái, số CCCD 001200000001", "processed"),
     (790, "zalo", ZL_DM, "zld2", ME_SENDER, "Nam", "Dạ chị gửi em giấy uỷ quyền trước nhé", "processed"),
-    (120, "zalo", ZL_DM, "zld3", MAI_ZL, "Chị Mai", "Em xem giúp chị cổ tức FPT về chưa", "processed"),
+    (120, "zalo", ZL_DM, "zld3", MAI_ZL, "Chị Mai", "Em xem giúp chị hoá đơn tháng này xuất chưa", "processed"),
     # Zalo gia đình (ẩn khỏi MCP)
     (400, "zalo", ZL_FAMILY, "zlf1", MOM_ZL, "Mẹ", "Con nhớ mua thuốc cho bà ở Tiệm vàng Kim Phát bên cạnh, 12 Đường Số 1", "processed"),
-    # WhatsApp: chỉ đạo mua của Ms Lan (chưa quét: directive_scan = 0)
-    (600, "whatsapp", WA_GROUP, "wa1", LAN_WA, "Lan", "VCB mua từ 47 mua 500M", "processed"),
-    (590, "whatsapp", WA_GROUP, "wa2", LAN_WA, "Lan", "IMP mua tiếp từ 29k cho 50tr tiếp nha e", "processed"),
+    # WhatsApp: chị Lan (người liên hệ theo dõi nhịp trả lời)
+    (600, "whatsapp", WA_GROUP, "wa1", LAN_WA, "Lan", "Em gửi chị bản hợp đồng sửa lại trước thứ 2 nhé", "processed"),
+    (590, "whatsapp", WA_GROUP, "wa2", LAN_WA, "Lan", "Thêm điều khoản bảo hành 12 tháng giúp chị nha e", "processed"),
     (580, "whatsapp", WA_GROUP, "wa3", ME_SENDER, "Nam", "Dạ em ghi nhận ạ", "processed"),
-    (240, "whatsapp", WA_DM, "wad1", LAN_WA, "Lan", "MBB nâng 16.5 lên thành 16.9 nha e", "processed"),
-    (230, "whatsapp", WA_DM, "wad2", LAN_WA, "Lan", "mua 1000 ABC giá 25", "processed"),
-    (60, "whatsapp", WA_DM, "wad3", LAN_WA, "Lan", "Hôm nay thị trường sao em?", "processed"),
+    (240, "whatsapp", WA_DM, "wad1", LAN_WA, "Lan", "Lịch gặp đổi sang 16h thứ 6 nha e", "processed"),
+    (230, "whatsapp", WA_DM, "wad2", LAN_WA, "Lan", "Em nhớ mang mẫu sản phẩm theo nhé", "processed"),
+    (60, "whatsapp", WA_DM, "wad3", LAN_WA, "Lan", "Hôm nay em rảnh không?", "processed"),
     # Viber DM chú Bình
     (900, "viber", VB_DM, "vb1", BINH_VB, "Chú Bình", "Bình nhờ cháu in sao kê tháng 11 gửi về nhà nhé, nhờ cháu Hoa mang qua", "processed"),
-    # Gmail: thư CTCK (chưa quét broker_scan = 0), thư trùng
-    (1440, "gmail", GMAIL, "gm1", CSKH_MAIL, "CSKH CTCK Mẫu",
-     "Thông báo: Công ty thực hiện phân bổ giao dịch cổ phiếu thưởng cho khách hàng. Mã DHT, ĐKCC 01/12/2026, "
-     "cổ phiếu về tài khoản ngày 09/12/2026. Tỷ lệ 10:1.", "processed"),
-    (1430, "gmail", GMAIL, "gm2", CSKH_MAIL, "CSKH CTCK Mẫu",
-     "Thông báo chi trả cổ tức bằng tiền: mã REE, ĐKCC 28/11/2026, tiền cổ tức đã về tài khoản ngày 09/12/2026.", "processed"),
+    # Gmail: thư thông báo tự động, thư trùng
+    (1440, "gmail", GMAIL, "gm1", CSKH_MAIL, "CSKH Dịch vụ Mẫu",
+     "Thông báo: gói dịch vụ của quý khách sẽ hết hạn ngày 20/12/2026. Vui lòng gia hạn trước ngày này.", "processed"),
+    (1430, "gmail", GMAIL, "gm2", CSKH_MAIL, "CSKH Dịch vụ Mẫu",
+     "Xác nhận: quý khách đã thanh toán hoá đơn tháng 11/2026 thành công.", "processed"),
     (100, "gmail", GMAIL, "gm3", HR_MAIL, "Phòng nhân sự",
-     "Anh Nam vui lòng cập nhật hồ sơ chứng chỉ hành nghề trước 15/12/2026.", "pending"),
+     "Anh Nam vui lòng cập nhật hồ sơ nhân sự trước 15/12/2026.", "pending"),
     (95, "gmail", GMAIL, "gm4", HR_MAIL, "Phòng nhân sự",
-     "Nhắc lại: anh Nam vui lòng cập nhật hồ sơ chứng chỉ hành nghề trước 15/12/2026.", "pending"),
+     "Nhắc lại: anh Nam vui lòng cập nhật hồ sơ nhân sự trước 15/12/2026.", "pending"),
     # Mail công ty
     (1000, "work_mail", WORK_MAIL, "wm1", "ops@example.com", "Back office",
      "Thông báo lịch nghỉ Tết Dương lịch 2027 cho toàn chi nhánh.", "processed"),
 ]
 
-# tin đã có sự kiện / chỉ đạo trích sẵn (để MCP có dữ liệu ngay cả khi chưa quét lại)
-PRESEEDED_DIRECTIVES = [  # (message_id, symbol, action, price, old_price, amount, detail)
-    ("wa1", "VCB", "buy", 47.0, None, "500M", "Mua VCB từ 47, giá trị 500M"),
-]
-PRESEEDED_BROKER = [  # (message_id, kind, symbol, record_date, effective_date, detail)
-    ("gm1", "share_allocation", "DHT", "2026-12-01", "2026-12-09", "Cổ phiếu thưởng 10:1"),
-]
-
 # (phút trước NOW lúc tạo, status, kind, title, requester, contact sender (platform, id) | None, platform, chat_id,
 #  quote, deadline (phút SAU NOW, âm = quá hạn) | None, urgency, domain, feedback)
 TASKS = [
-    (2895, "open", "requested", "Gửi báo cáo danh mục tháng 11 cho Anh Hùng", "Anh Hùng", ("telegram", HUNG_TG),
-     "telegram", TG_GROUP, "Em Nam gửi anh báo cáo danh mục tháng 11 trước thứ 6 nhé", 60 * 24, "high", "thp", "accepted"),
-    (1495, "in_progress", "requested", "Tổng hợp danh sách KH chưa ký phụ lục margin", "Sếp Dũng", ("telegram", DUNG_TG),
-     "telegram", TG_GROUP, "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục margin, gửi trước 15h mai", -30, "critical",
-     "thp", "accepted"),
-    (695, "candidate", "requested", "Kiểm tra sức mua tài khoản của Anh Hùng", "Anh Hùng", ("telegram", HUNG_TG),
-     "telegram", TG_DM, "Em kiểm tra giúp anh sức mua tài khoản STK 0001234567 với", None, "medium", "thp", None),
+    (2895, "open", "requested", "Gửi báo giá tháng 11 cho Anh Hùng", "Anh Hùng", ("telegram", HUNG_TG),
+     "telegram", TG_GROUP, "Em Nam gửi anh báo giá tháng 11 trước thứ 6 nhé", 60 * 24, "high", "work", "accepted"),
+    (1495, "in_progress", "requested", "Tổng hợp danh sách KH chưa ký phụ lục hợp đồng", "Sếp Dũng", ("telegram", DUNG_TG),
+     "telegram", TG_GROUP, "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục hợp đồng, gửi trước 15h mai", -30, "critical",
+     "work", "accepted"),
+    (695, "candidate", "requested", "Kiểm tra công nợ tài khoản của Anh Hùng", "Anh Hùng", ("telegram", HUNG_TG),
+     "telegram", TG_DM, "Em kiểm tra giúp anh công nợ tài khoản STK 0001234567 với", None, "medium", "work", None),
     (1995, "done", "requested", "Chuẩn bị số liệu doanh số tuần cho họp giao ban", "Lê Văn C", None,
      "zalo", ZL_GROUP, "Anh Nam ơi chiều nay họp giao ban lúc 16h, anh chuẩn bị số liệu doanh số tuần nha", -1500,
-     "medium", "thp", "accepted"),
-    (1195, "candidate", "requested", "Gọi lại tư vấn mở tài khoản cho khách Trần Thị B", "Lê Văn C", None,
-     "zalo", ZL_GROUP, "Khách Trần Thị B nhờ anh Nam gọi lại tư vấn mở tài khoản", None, "low", "thp", None),
+     "medium", "work", "accepted"),
+    (1195, "candidate", "requested", "Gọi lại tư vấn gói dịch vụ cho khách Trần Thị B", "Lê Văn C", None,
+     "zalo", ZL_GROUP, "Khách Trần Thị B nhờ anh Nam gọi lại tư vấn gói dịch vụ", None, "low", "work", None),
     (795, "likely_done", "requested", "Chuyển 50 triệu sang tài khoản con gái chị Mai", "Chị Mai", ("zalo", MAI_ZL),
      "zalo", ZL_DM, "Em ơi chuyển giúp chị 50 triệu sang tài khoản con gái, số CCCD 001200000001", None, "high",
-     "thp", "accepted"),
+     "work", "accepted"),
     (785, "open", "self_commitment", "Nhận giấy uỷ quyền của chị Mai", "", None,
-     "zalo", ZL_DM, "Dạ chị gửi em giấy uỷ quyền trước nhé", 60 * 48, "medium", "thp", None),
+     "zalo", ZL_DM, "Dạ chị gửi em giấy uỷ quyền trước nhé", 60 * 48, "medium", "work", None),
     (395, "open", "requested", "Mua thuốc cho bà", "Mẹ", None,
      "zalo", ZL_FAMILY, "Con nhớ mua thuốc cho bà ở Tiệm vàng Kim Phát bên cạnh, 12 Đường Số 1", 60 * 6, "medium",
      "personal", None),
@@ -247,7 +237,7 @@ TASKS = [
      "viber", VB_DM, "Bình nhờ cháu in sao kê tháng 11 gửi về nhà nhé, nhờ cháu Hoa mang qua", None, "low", "other",
      "not_mine"),
     (995, "dismissed", "requested", "Ghi nhớ lịch nghỉ Tết Dương lịch", "Back office", None,
-     "work_mail", WORK_MAIL, "Thông báo lịch nghỉ Tết Dương lịch 2027 cho toàn chi nhánh.", None, "low", "thp",
+     "work_mail", WORK_MAIL, "Thông báo lịch nghỉ Tết Dương lịch 2027 cho toàn chi nhánh.", None, "low", "work",
      "not_needed"),
 ]
 
@@ -273,11 +263,9 @@ def build(out: Path, now: datetime, alias_key: str, *, pii_scan: bool = True) ->
     (out / "radar.yaml").write_text(RADAR_YAML, encoding="utf-8")
     (out / "aliases.yaml").write_text(ALIASES_YAML, encoding="utf-8")
     os.environ["RADAR_CONFIG"] = str(out / "radar.yaml")
-    for var in ("MSUP_DIRECTIVE_SENDERS", "TRADE_DIRECTIVE_INVESTOR", "TRADE_DIRECTIVE_PORTFOLIO"):
-        os.environ.pop(var, None)
 
     # nạp mọi module dùng giờ TRƯỚC khi cố định đồng hồ
-    from comm_radar import broker_events, contacts, directives, mcp_server, pseudonym, repo  # noqa: F401
+    from comm_radar import contacts, mcp_server, pseudonym, repo  # noqa: F401
     from comm_radar.db import Database
     from comm_radar.radar_config import apply_config, load_yaml
     from comm_radar.util import iso
@@ -303,11 +291,7 @@ def build(out: Path, now: datetime, alias_key: str, *, pii_scan: bool = True) ->
                 "state": state})
             db.execute("UPDATE watched_chats SET last_seen_at = ? WHERE platform = ? AND chat_id = ?",
                        (iso(sent), platform, chat_id))
-        # tin cũ đã quét xong (không phải chỉ đạo / thư CTCK) → đánh dấu như máy thật đã xét
-        db.execute("""UPDATE messages SET directive_scan = 2 WHERE NOT (platform = 'whatsapp' AND sender_id = ?)""",
-                   (LAN_WA,))
-        db.execute("UPDATE messages SET broker_scan = 2 WHERE platform NOT IN ('gmail', 'work_mail')")
-        # một ảnh không chữ của Ms Lan (bị bỏ qua khi quét chỉ đạo)
+        # một ảnh không chữ của chị Lan
         sent = clock.at(50)
         repo.insert_message(db, {
             "platform": "whatsapp", "chat_id": WA_DM, "message_id": "wad4", "chat_type": "dm", "reply_to_id": None,
@@ -315,26 +299,7 @@ def build(out: Path, now: datetime, alias_key: str, *, pii_scan: bool = True) ->
             "caption": None, "file_name": None, "forwarded_from": None, "sent_at": iso(sent), "received_at": iso(sent),
             "state": "processed"})
 
-        row_id = {r["message_id"]: r["id"] for r in db.all("SELECT id, message_id FROM messages")}
         msg = {r["message_id"]: r for r in db.all("SELECT * FROM messages")}
-
-        # chỉ đạo mua và sự kiện CTCK đã trích sẵn
-        for mid, sym, action, price, old, amount, detail in PRESEEDED_DIRECTIVES:
-            m = msg[mid]
-            clock.at(0)
-            db.execute("""INSERT INTO trade_directives (platform, chat_id, message_row_id, sent_at, portfolio, symbol,
-                          action, price, old_price, amount, detail, quote, model, created_at)
-                          VALUES (?, ?, ?, ?, 'msup', ?, ?, ?, ?, ?, ?, ?, 'llm-gia', ?)""",
-                       (m["platform"], m["chat_id"], m["id"], m["sent_at"], sym, action, price, old, amount, detail,
-                        m["text"], iso(clock())))
-            db.execute("UPDATE messages SET directive_scan = 1 WHERE id = ?", (m["id"],))
-        for mid, kind, sym, record, eff, detail in PRESEEDED_BROKER:
-            m = msg[mid]
-            db.execute("""INSERT INTO broker_events (platform, chat_id, message_row_id, sent_at, kind, symbol, record_date,
-                          effective_date, detail, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'llm-gia', ?)""",
-                       (m["platform"], m["chat_id"], m["id"], m["sent_at"], kind, sym, record, eff, detail,
-                        iso(clock())))
-            db.execute("UPDATE messages SET broker_scan = 1 WHERE id = ?", (m["id"],))
 
         # lần trích LLM (một lần có nhãn, một lần lỗi)
         clock.at(2893)
@@ -375,14 +340,14 @@ def build(out: Path, now: datetime, alias_key: str, *, pii_scan: bool = True) ->
                     if status == "likely_done" else ""
                 repo.update_task(db, task_id, fields, event=event, note=note)
         # việc trùng đã được gộp trước đó (lịch sử)
-        repo.add_event(db, 2, "merged", "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục margin, gửi trước 15h mai")
+        repo.add_event(db, 2, "merged", "Nam tổng hợp giúp anh danh sách KH chưa ký phụ lục hợp đồng, gửi trước 15h mai")
 
         # connector, hàng đợi bot
         for platform, state, detail, fails, hb in CONNECTORS:
             clock.at(hb)
             repo.upsert_connector(db, platform, state, detail, None, fails)
         clock.at(5)
-        repo.enqueue(db, "new", task_id=3, urgent=False, note="Em kiểm tra giúp anh sức mua tài khoản")
+        repo.enqueue(db, "new", task_id=3, urgent=False, note="Em kiểm tra giúp anh công nợ tài khoản")
         repo.enqueue(db, "deadline", task_id=2, urgent=True, note="")
 
         # dò dữ liệu cá nhân: gọi đúng các tool MCP (xếp hàng mọi trường sẽ ra ngoài) rồi chạy LLM giả tới khi hết hàng
@@ -391,8 +356,8 @@ def build(out: Path, now: datetime, alias_key: str, *, pii_scan: bool = True) ->
         if pii_scan:
             scanned = _pii_scan(db, out, alias_key)
         counts = {t: int(db.scalar(f"SELECT count(*) FROM {t}")) for t in (
-            "watched_chats", "contacts", "people", "messages", "tasks", "task_events", "extractions", "trade_directives",
-            "broker_events", "connector_status", "outbox", "pii_scan", "pii_aliases")}
+            "watched_chats", "contacts", "people", "messages", "tasks", "task_events", "extractions",
+            "connector_status", "outbox", "pii_scan", "pii_aliases")}
         counts["pii_scan_done_now"] = scanned
         return counts
     finally:
@@ -408,10 +373,9 @@ def _pii_scan(db, out: Path, alias_key: str) -> int:
     health = lambda: {"llm": {}, "connectors": []}  # noqa: E731
     mcp = build_mcp(db, settings, health, pz)
     calls = [("list_tasks", {"status": "all", "limit": 100}), ("get_pending_requests", {"limit": 100}),
-             ("list_broker_events", {"kind": None, "days": 45}), ("list_trade_directives", {"hours": 72}),
              ("get_contact_activity", {"hours": 48})]
     calls += [("search_recent_discussions", {"query": q, "days": 45, "limit": 50})
-              for q in ("anh", "em", "mua", "nam", "cổ phiếu", "tài khoản", "Hôm")]
+              for q in ("anh", "em", "hợp đồng", "nam", "hoá đơn", "tài khoản", "Hôm")]
 
     async def run() -> int:
         for name, args in calls:

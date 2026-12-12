@@ -1,15 +1,14 @@
-"""Người liên hệ cần theo dõi nhịp trả lời (vd nhà đầu tư riêng): tin của họ chờ chủ trả lời, chủ đã nhắn gì hôm nay.
+"""Người liên hệ cần theo dõi nhịp trả lời (vd khách hàng, sếp, người thân): tin của họ chờ chủ trả lời, chủ đã nhắn gì hôm nay.
 
 Chỉ đếm thời gian, KHÔNG dùng LLM: tin nào của người liên hệ gửi SAU tin cuối của TÔI trong cùng chat là "đang chờ trả
 lời" (nhóm cũng tính: người liên hệ nhắn trong nhóm mà TÔI chưa nhắn gì sau đó). central-brain đọc qua
-get_contact_activity để nhắc khi chờ quá lâu / sáng chưa gửi bản tin.
+get_contact_activity để nhắc khi tin chờ trả lời quá lâu.
 
 Khai báo (radar.yaml, sửa là có hiệu lực):
     watched_contacts:
-      - name: "Ms Lan"
+      - name: "Anh Bình"
         senders: ["whatsapp:849...@s.whatsapp.net"]
-Không khai báo `watched_contacts` thì mặc định một người = người gửi chỉ đạo mua (directives.senders()), tên lấy từ
-`trade_directive_investor` (directives.investor()).
+Không khai báo `watched_contacts` thì không theo dõi ai.
 So theo mã người gửi của nền tảng, không theo tên hiển thị.
 """
 
@@ -22,7 +21,6 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import directives
 from .db import Database
 from .radar_config import load_yaml
 from .util import iso
@@ -51,7 +49,7 @@ def _parse(raw: Any) -> list[tuple[str, set[tuple[str, str]]]]:
 
 
 def contacts() -> list[tuple[str, set[tuple[str, str]]]]:
-    """[(tên hiển thị, {(platform, sender_id)})]. YAML hỏng / không khai báo → mặc định nhà đầu tư chỉ đạo (nếu có người gửi)."""
+    """[(tên hiển thị, {(platform, sender_id)})]. YAML hỏng / không khai báo → danh sách rỗng."""
     path = Path(os.environ.get("RADAR_CONFIG", "config/radar.yaml"))
     raw = None
     try:
@@ -59,11 +57,7 @@ def contacts() -> list[tuple[str, set[tuple[str, str]]]]:
             raw = load_yaml(path).get("watched_contacts")
     except Exception as exc:  # noqa: BLE001 — YAML hỏng không làm hỏng MCP
         log.warning("Người liên hệ theo dõi: không đọc được %s (%s)", path, type(exc).__name__)
-    parsed = _parse(raw)
-    if parsed or raw:
-        return parsed
-    senders = directives.senders()
-    return [(directives.investor(), senders)] if senders else []
+    return _parse(raw)
 
 
 def activity(db: Database, now: datetime, tz: ZoneInfo, *, hours: int = 12,

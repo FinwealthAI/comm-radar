@@ -19,7 +19,7 @@ trap 'rm -rf "$prompt_file" "$work"' EXIT
 {
   cat <<EOF
 Bạn là người kiểm định code độc lập (code reviewer) cho dự án comm-radar: hệ thống nghe THỤ ĐỘNG tin nhắn Telegram/WhatsApp/Zalo
-của một môi giới chứng khoán Việt Nam, trích xuất việc được giao bằng LLM chạy TRÊN MÁY RIÊNG (không cloud), lưu SQLite/SQLCipher,
+của một người dùng Việt Nam, trích xuất việc được giao bằng LLM chạy TRÊN MÁY RIÊNG (không cloud), lưu SQLite/SQLCipher,
 báo duyệt qua Telegram Bot riêng, expose MCP chỉ đọc. Chạy trên PC cá nhân qua Tailscale.
 
 Task vừa xong: $task — $desc

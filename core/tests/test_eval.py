@@ -15,7 +15,7 @@ CASES_DIR = Path(__file__).resolve().parents[2] / "eval" / "cases"
 def _item(**kw):
     base = {"action": "new_task", "title": "", "requester": "", "assignee_is_me": "yes", "deadline": None,
             "urgency": "medium", "confidence": 0.9, "exact_quote": "", "quote_ref": 1, "source_refs": [1],
-            "domain_tag": "thp", "matched_task_id": None}
+            "domain_tag": "work", "matched_task_id": None}
     base.update(kw)
     return base
 
@@ -30,7 +30,7 @@ CASES = """
 defaults: {date: "2026-12-03", me: {aliases: ["Tài"]}}
 cases:
   - id: co-viec
-    chat: {platform: zalo, id: u1, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: zalo, id: u1, name: Anh Hùng, type: dm, domain: work}
     messages:
       - {from: Anh Hùng, at: "09:10", text: "Tài ơi gửi anh bảng lãi lỗ danh mục trước 3h chiều nay nhé"}
     expect:
@@ -41,7 +41,7 @@ cases:
       - {from: Tuấn, at: "17:30", text: "Tối nay làm vài ly không"}
     expect: {}
   - id: doi-han
-    chat: {platform: zalo, id: u2, name: Anh Hùng, type: dm, domain: thp}
+    chat: {platform: zalo, id: u2, name: Anh Hùng, type: dm, domain: work}
     open_tasks:
       - {ref: T1, title: "Gửi bảng lãi lỗ cho anh Hùng", deadline: "2026-12-03 15:00"}
     messages:
@@ -124,7 +124,7 @@ OPEN = """
 defaults: {date: "2026-12-03"}
 cases:
   - id: mo
-    chat: {platform: zalo, id: g1, name: Nhóm, type: group, domain: thp}
+    chat: {platform: zalo, id: g1, name: Nhóm, type: group, domain: work}
     open_tasks:
       - {ref: T1, title: "Đặt mua 2.000 HPG giá 26.5 cho chị Mai", deadline: "2026-12-03 15:00"}
     messages:
