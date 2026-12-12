@@ -164,6 +164,24 @@ tin của bất kỳ ai trong chat. central-brain đọc qua MCP `get_contact_ac
 Chưa lưu trang này lần nào thì vẫn dùng `watched_contacts` trong `radar.yaml` (hoặc người chỉ đạo mua) như trước. Bấm
 Lưu một lần là chép danh sách đó sang cài đặt trên web, từ đó sửa trên web.
 
+### Bộ phân loại chạy thử (song song)
+
+Một model phân loại nhỏ chạy trên máy chấm từng việc mới theo ba câu hỏi: có phải người viết đang nhờ / giao việc không,
+loại tình huống (đặt lệnh, hỏi thông tin, nhờ gửi tài liệu, hẹn lịch, tài khoản / thủ tục, khiếu nại, chăm sóc, thông
+báo), có gấp không. Nó **chỉ ghi điểm**, không đổi cách duyệt, báo hay giao việc. Trang **Thêm → Bộ phân loại chạy thử**
+so điểm đó với cách bạn duyệt: nếu tự nhận ở ngưỡng 70%, 80%… thì bao nhiêu % đúng, so với độ tin cậy của LLM trích việc,
+và theo từng nhóm chat. Chạy khoảng 2 tuần rồi mới dùng số liệu này để đặt ngưỡng tự nhận.
+
+1. Build lại core có bộ phân loại (cài torch bản CPU + gói `gliclass`, nặng khoảng 1 GB):
+   `WITH_CLASSIFIER=1 docker compose build core` (hoặc đặt `WITH_CLASSIFIER=1` trong .env rồi build).
+2. Tạo thư mục model: `mkdir -p models && chmod 700 models`.
+3. Trong .env đặt `CLASSIFIER_MODEL=` tên model GLiClass, ví dụ `knowledgator/gliclass-multilang-mini`, rồi
+   `docker compose up -d core`. Lần đầu core tải trọng số model công khai về `./models` (không gửi tin nhắn nào đi).
+4. Tải xong, thêm `HF_HUB_OFFLINE=1` vào .env và khởi động lại core để không gọi mạng nữa.
+
+Thiếu gói thì core ghi một dòng cảnh báo và tự tắt bộ phân loại, phần còn lại chạy bình thường. Tắt: để trống
+`CLASSIFIER_MODEL`. Độ chính xác với tiếng Việt chưa biết trước, chính lượt chạy thử này đo điều đó.
+
 ## 7. Sự cố hay gặp
 
 - `Có DB_KEY nhưng chưa cài sqlcipher3-binary`: cài lại theo mục 3, hoặc bỏ `DB_KEY` khi chỉ thử (DB không mã hoá).

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Bộ phân loại chạy thử · comm-radar{% endblock %}
+{% block back %}<a class="back" href="/more" aria-label="Quay lại"><svg class="ico"><use href="#i-back"/></svg></a>{% endblock %}
+{% block heading %}Bộ phân loại chạy thử{% endblock %}
+{% block sub %}<div class="sub">{% if model %}Đang bật · {{ model }}{% else %}Đang tắt{% endif %} · {{ r.days }} ngày gần nhất</div>{% endblock %}
+{% macro prec(p) %}{% if p is none %}—{% else %}{{ (p * 100)|round|int }}%{% endif %}{% endmacro %}
+{% macro pct(x) %}{% if x is none %}—{% else %}{{ (x * 100)|round|int }}{% endif %}{% endmacro %}
+{% block body %}
+<p class="small muted">Model phân loại nhỏ chạy trên máy chấm từng việc mới: có phải đang nhờ / giao việc không, loại tình huống,
+có gấp không. Chỉ ghi điểm để so với cách bạn duyệt; <b>không</b> đổi cách duyệt, báo hay giao việc.
+{% if not model %}Bật bằng <code>CLASSIFIER_MODEL</code> trong .env và build với <code>WITH_CLASSIFIER=1</code> (xem SETUP).{% endif %}</p>
+
+<div class="chips">
+  {% for d in (7, 30, 90) %}<a class="chip{{ ' on' if r.days == d }}" href="/classifier?days={{ d }}">{{ d }} ngày</a>{% endfor %}
+</div>
+
+<div class="stats">
+  <div class="stat"><b>{{ r.scored }}</b><span>việc đã chấm</span></div>
+  <div class="stat"><b>{{ r.reviewed }}</b><span>trong đó bạn đã duyệt</span></div>
+  <div class="stat{{ ' bad' if r.errors }}"><b>{{ r.errors }}</b><span>lỗi model</span></div>
+  <div class="stat"><b>{{ st.scored }}</b><span>tổng đã chấm</span></div>
+</div>
+
+<div class="section-title">Nếu tự nhận theo ngưỡng <span class="small">trong số việc bạn đã duyệt</span></div>
+<div class="list">
+  <div class="row small muted"><div class="grow">Ngưỡng · số việc vượt ngưỡng · % bạn nhận (bộ phân loại | LLM trích việc)</div></div>
+  {% for c in r.classifier %}{% set l = r.llm[loop.index0] %}
+  <div class="row"><div class="grow"><b>≥ {{ (c.threshold * 100)|int }}%</b>
+    <span class="small">bộ phân loại: {{ c.n }} việc, đúng {{ prec(c.precision) }} · LLM: {{ l.n }} việc, đúng {{ prec(l.precision) }}</span></div></div>
+  {% endfor %}
+</div>
+<p class="small muted">Cần khoảng vài chục việc đã duyệt mới đủ tin. Ngưỡng tốt là ngưỡng có % đúng cao mà vẫn đủ nhiều việc.</p>
+
+<div class="section-title">Theo nhóm chat <span class="small">% bạn nhận trong các việc đã chấm</span></div>
+<div class="list">
+  {% for c in r.chats %}
+  <div class="row"><div class="grow"><b>{{ c.chat }}</b> <span class="small muted">đúng {{ prec(c.precision) }} · {{ c.n }} việc</span></div></div>
+  {% else %}<div class="row muted">Chưa có việc đã duyệt nào được chấm.</div>{% endfor %}
+</div>
+
+{% if r.kinds %}<div class="section-title">Loại tình huống</div>
+<p>{% for k, n in r.kinds.items() %}<span class="pill">{{ kind_label.get(k, k) }} {{ n }}</span> {% endfor %}</p>{% endif %}
+
+<div class="section-title">Gần đây</div>
+<div class="list">
+  {% for t in r.recent %}
+  <a class="row" href="/tasks/{{ t.id }}"><div class="grow">
+    <b>{{ t.title }}</b>
+    <div class="small muted">{% if t.error %}lỗi {{ t.error }}{% else %}nhờ việc {{ pct(t.is_task) }} · {{ kind_label.get(t.top_kind, t.top_kind) }} {{ pct(t.top_score) }} · gấp {{ pct(t.urgent) }}{% endif %}
+      · LLM {{ pct(t.confidence) }}{% if t.verdict == 'good' %} · bạn nhận{% elif t.verdict == 'bad' %} · bạn bỏ{% elif t.verdict == 'noise' %} · không cần theo dõi{% endif %}</div>
+  </div><svg class="ico sm chev"><use href="#i-chev"/></svg></a>
+  {% else %}<div class="row muted">Chưa có việc nào được chấm.</div>{% endfor %}
+</div>
+{% endblock %}

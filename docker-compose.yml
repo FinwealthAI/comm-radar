@@ -21,16 +21,20 @@ x-hardening: &hardening
 services:
   core:
     <<: *hardening
-    build: ./core
+    build:
+      context: ./core
+      args: {WITH_CLASSIFIER: "${WITH_CLASSIFIER:-0}"}   # 1 = cài bộ phân loại chạy thử (classifier.py, xem SETUP)
     image: comm-radar/core:local
     env_file: .env                        # CHỈ core đọc cả .env (DB_KEY, token Bot, mật khẩu web…)
     environment:
       DB_PATH: /data/comm_radar.db
       RADAR_CONFIG: /config/radar.yaml
       ALIASES_FILE: /config/aliases.yaml
+      HF_HOME: /models                    # trọng số model phân loại (chỉ model công khai, không có dữ liệu của bạn)
     volumes:
       - ./data/core:/data
       - ./config:/config:ro
+      - ./models:/models                  # ngoài data/ để bản sao lưu không phình; xoá được, tải lại khi cần
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:${HTTP_PORT:-8710}/healthz', timeout=5).status == 200 else 1)"]
       interval: 60s

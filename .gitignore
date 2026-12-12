@@ -22,3 +22,5 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 build/
+# trọng số model của bộ phân loại chạy thử (HF_HOME)
+models/

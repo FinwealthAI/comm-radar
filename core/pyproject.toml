@@ -19,6 +19,8 @@ comm-radar = "comm_radar.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Bộ phân loại chạy thử (comm_radar/classifier.py). Kéo theo torch + transformers (nặng): chỉ cài khi bật.
+classifier = ["gliclass>=0.1.22"]
 
 [tool.setuptools.packages.find]
 include = ["comm_radar*"]
